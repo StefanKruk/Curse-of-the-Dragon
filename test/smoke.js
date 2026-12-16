@@ -18,6 +18,7 @@ require("../js/i18n.js");
 require("../js/sound.js");
 require("../js/music.js");
 require("../js/data.js");
+require("../js/schema.js");
 require("../js/achievements/core.js");
 require("../js/achievements/firstkill.js");
 require("../js/achievements/unique.js");
@@ -1443,6 +1444,31 @@ section("Achievement engine");
   check("firstkill stays locked at zero kills", !RL.Achievements.unlocked.firstkill);
   check("progress tracks the state",
     RL.Achievements.progressOf(st, "survive") === Math.min(RL.CFG.SURVIVE_TURNS, st.turn));
+}
+
+// ---------------------------------------------------------------- data schema
+section("Data schema");
+{
+  const st = RL.Game.newGame("schema-shape", "warrior");
+  let r = RL.Schema.validateState(st);
+  check("fresh state matches the schema", r.ok, r.missing.concat(r.wrong).join(","));
+  // the shape holds mid-run: moving, bumping and waiting all keep it valid
+  for (let i = 0; i < 30; i++) {
+    RL.Game.act(st, i % 3 === 0 ? { type: "wait" } : { type: "move", dx: (i % 2) * 2 - 1, dy: 0 });
+  }
+  r = RL.Schema.validateState(st);
+  check("mid-run state matches the schema", r.ok, r.missing.concat(r.wrong).join(","));
+  // save payload and the restored state match their contracts too
+  RL.Save.write(st);
+  const payload = JSON.parse(localStorage.getItem("curse-of-dragon-save"));
+  r = RL.Schema.validateSave(payload);
+  check("save payload matches the schema", r.ok, r.missing.concat(r.wrong).join(","));
+  const back = RL.Save.read();
+  r = RL.Schema.validateState(back);
+  check("loaded state matches the schema", r.ok, r.missing.concat(r.wrong).join(","));
+  // and the validator actually catches drift
+  const broken = RL.Schema.check({ seed: "x" }, "state");
+  check("validator reports missing fields", !broken.ok && broken.missing.length > 0);
 }
 
 // ---------------------------------------------------------------- save round trip

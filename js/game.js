@@ -1739,6 +1739,7 @@
   Game.questText = questText;
   Game.questProgress = questProgress;
   Game.questComplete = questComplete;
+  Game.assignQuests = assignQuests; // save.js regenerates the pool on load
 
   function handleQuestTalk(state, q) {
     var p = state.player;

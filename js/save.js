@@ -1,8 +1,9 @@
-/* save.js - save/load game state to localStorage (open-world format v3).
-   v2 saves are migrated on load: gear slots default to empty and gather
-   nodes are regenerated fresh (all ready). Saves from the pre-rename
-   "seeded-deep-save-v2" key are migrated to the current key on first use;
-   ancient v1 fossils (unloadable by any current code) are pruned. */
+/* save.js - save/load game state to localStorage (format v5).
+   v2/v3/v4/v5 payloads are all accepted: v2 saves migrate gear slots to
+   empty and regenerate gather nodes fresh (all ready); saves from the
+   pre-rename "seeded-deep-save-v2" key are migrated to the current key on
+   first use; ancient v1 fossils (unloadable by any current code) are pruned.
+   The payload shape is defined in js/schema.js (the "save" field spec). */
 (function () {
   "use strict";
   var RL = (window.RL = window.RL || {});
@@ -186,6 +187,8 @@
           buildings: gen.buildings,
         },
         dungeons: gen.dungeons || [],
+        puzzles: gen.puzzles || [],
+        quests: [],
         openedDoors: data.openedDoors || [],
         hunterSpawned: data.hunterSpawned || false,
         lastPhase: data.lastPhase || 0,
@@ -198,6 +201,9 @@
         msgs: [],
         over: false,
       };
+      // regenerate the quest pool deterministically from the seed: the save
+      // carries per-player progress, not the world's offer list
+      RL.Game.assignQuests(state);
       // re-open the doors that were unlocked in the previous run
       for (var oi = 0; oi < state.openedDoors.length; oi++) {
         var od = state.dungeons[state.openedDoors[oi]];

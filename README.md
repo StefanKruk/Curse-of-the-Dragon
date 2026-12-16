@@ -228,9 +228,14 @@ js/i18n.js      translations (en/it/fr/de/nl) + EN fallback
 js/sound.js     WebAudio synth effects (no audio files), mute persistence
 js/music.js     procedural background music sequencer (title/town/wild)
 js/data.js      tuning constants, biomes, classes, monsters, shops
+js/schema.js    data-object contracts: JSDoc typedefs + field specs the
+                smoke suite validates states and save payloads against
+js/achievements/  one module per achievement (condition + progress tracker)
+                  plus core.js, the abstract registry/evaluation engine
 js/world.js     noise-based open-world generation + FOV / LOS + city walls
 js/game.js      rules: turns, combat, XP, rings, trading (DOM-free)
-js/save.js      localStorage save/load (base64 fog-of-war), format v3
+js/save.js      localStorage save/load (base64 fog-of-war), format v5
+                (v2-v4 payloads migrate on load)
 js/ui.js        rendering: map viewport, panels, shop overlays
 js/main.js      title screen, input handling, language switching
 test/smoke.js   headless logic tests (node test/smoke.js)
@@ -246,8 +251,10 @@ node test/smoke.js
 
 It checks seed determinism, world connectivity (every town and the shrine
 reachable from home, gates in every city wall), dungeon generation (walls
-solid, doors locked, tier-scaled contents, guard keys), locked-door
-interaction (key consumption, persistence), enchanting (pools, costs,
+solid, doors locked, tier-scaled contents, guard keys), the data schema
+(live states and save payloads validated field-by-field against
+`js/schema.js`),
+locked-door interaction (key consumption, persistence), enchanting (pools, costs,
 effects, refusal paths), trading and inn economy, gear slots and auto-equip,
 gather nodes (harvest, spend, respawn), smith upgrades (costs, consumption,
 caps), town sanctuary rules, i18n fallback and coverage of every key in all

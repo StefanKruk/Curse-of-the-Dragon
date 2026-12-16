@@ -483,12 +483,9 @@
       lines.push(span(esc(pad(trunc(abLine, totalW), totalW)), "c-points"));
     }
     lines.push(span(esc(pad(trunc(t("bar.help"), totalW), totalW)), "c-help"));
-    if (RL.Sound && RL.Sound.muted()) {
-      lines.push(span(esc(pad(trunc(t("bar.muted"), totalW), totalW)), "c-dim"));
-    }
-    if (RL.Music && !RL.Music.enabled()) {
-      lines.push(span(esc(pad(trunc(t("bar.musicoff"), totalW), totalW)), "c-dim"));
-    }
+    // NOTE: no conditional sound/music lines here - they grew the page and
+    // caused a scrollbar when toggling audio. State lives in the top bar and
+    // the stats panel, both of which are always the same height.
     el.helpbar.innerHTML = lines.join("\n");
   };
 

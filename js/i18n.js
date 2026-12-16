@@ -5,7 +5,7 @@
   var RL = (window.RL = window.RL || {});
 
   RL.LANGS = ["en", "it", "fr", "de", "nl"];
-  var LANG_KEY = "curse-of-dragon-lang";
+  // language persistence goes through RL.Storage (js/storage.js)
 
   var D = (RL.I18N = {});
 
@@ -1319,6 +1319,7 @@
       "help.csound": "sound on/off: Esc menu (3)",
       "log.soundon": "Sound on.",
       "log.soundoff": "Sound off.",
+      "log.achv": "Achievement unlocked: {name}.",
       "bar.muted": "[m] sound: off",
       "ability.slam": "Mighty Slam", "ability.secondwind": "Second Wind",
       "ability.backstab": "Backstab", "ability.vanish": "Vanish",
@@ -1394,6 +1395,7 @@
       "help.csound": "suono on/off: menu Esc (3)",
       "log.soundon": "Suono attivo.",
       "log.soundoff": "Suono disattivato.",
+      "log.achv": "Obiettivo sbloccato: {name}.",
       "bar.muted": "[m] suono: off",
       "ability.slam": "Pugno Possente", "ability.secondwind": "Secondo Respiro",
       "ability.backstab": "Pugnalata", "ability.vanish": "Svanire",
@@ -1469,6 +1471,7 @@
       "help.csound": "son activé/coupé : menu Échap (3)",
       "log.soundon": "Son activé.",
       "log.soundoff": "Son coupé.",
+      "log.achv": "Haut fait débloqué : {name}.",
       "bar.muted": "[m] son : coupé",
       "ability.slam": "Frappe Puissante", "ability.secondwind": "Souffle",
       "ability.backstab": "Poignardée", "ability.vanish": "Disparition",
@@ -1544,6 +1547,7 @@
       "help.csound": "Ton an/aus: Esc-Menü (3)",
       "log.soundon": "Ton an.",
       "log.soundoff": "Ton aus.",
+      "log.achv": "Erfolg freigeschaltet: {name}.",
       "bar.muted": "[m] Ton: aus",
       "ability.slam": "Kraftschlag", "ability.secondwind": "Zweiter Atem",
       "ability.backstab": "Hinterhalt", "ability.vanish": "Verschwinden",
@@ -1619,6 +1623,7 @@
       "help.csound": "geluid aan/uit: Esc-menu (3)",
       "log.soundon": "Geluid aan.",
       "log.soundoff": "Geluid uit.",
+      "log.achv": "Prestatie ontgrendeld: {name}.",
       "bar.muted": "[m] geluid: uit",
       "ability.slam": "Krachtige Slag", "ability.secondwind": "Tweede Lucht",
       "ability.backstab": "Rugstoot", "ability.vanish": "Verdwijnen",
@@ -1670,7 +1675,7 @@
   // ------------------------------------------------------------ runtime
   RL.lang = "en";
   try {
-    var stored = localStorage.getItem(LANG_KEY);
+    var stored = RL.Storage.getRaw(RL.Storage.KEYS.lang, null);
     if (stored && RL.LANGS.indexOf(stored) !== -1) RL.lang = stored;
     else if (typeof navigator !== "undefined" && navigator.language) {
       var base = String(navigator.language).slice(0, 2).toLowerCase();
@@ -1694,7 +1699,7 @@
   RL.setLang = function (lang) {
     if (RL.LANGS.indexOf(lang) === -1) return;
     RL.lang = lang;
-    try { localStorage.setItem(LANG_KEY, lang); } catch (e) { /* ignore */ }
+    RL.Storage.setRaw(RL.Storage.KEYS.lang, lang);
   };
 
   RL.langName = function (lang) {

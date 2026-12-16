@@ -7,9 +7,9 @@
   var RL = (window.RL = window.RL || {});
   if (!RL.Sound) return; // music rides on the sound module's AudioContext
 
-  var MUSIC_KEY = "curse-of-dragon-music";
+  // enabled persistence goes through RL.Storage (js/storage.js)
   var enabled = true;
-  try { enabled = localStorage.getItem(MUSIC_KEY) !== "0"; } catch (e) { /* no storage */ }
+  enabled = RL.Storage.getRaw(RL.Storage.KEYS.music) !== "0";
 
   var Music = (RL.Music = {});
 
@@ -164,7 +164,7 @@
 
   Music.toggle = function () {
     enabled = !enabled;
-    try { localStorage.setItem(MUSIC_KEY, enabled ? "1" : "0"); } catch (e) { /* ignore */ }
+    RL.Storage.setRaw(RL.Storage.KEYS.music, enabled ? "1" : "0");
     if (enabled) { if (scene) startScheduler(); }
     else { stopScheduler(); fadeBus(); } // silence current bars too
     return enabled;

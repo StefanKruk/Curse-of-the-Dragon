@@ -3,6 +3,8 @@
 global.window = global;
 global.localStorage = { getItem() { return null; }, setItem() {}, removeItem() {} };
 require("../js/rng.js");
+require("../js/storage.js");
+require("../js/events.js");
 require("../js/i18n.js");
 require("../js/data.js");
 require("../js/schema.js");

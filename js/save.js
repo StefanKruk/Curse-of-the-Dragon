@@ -9,8 +9,9 @@
   var RL = (window.RL = window.RL || {});
   var CFG = RL.CFG;
   var World = RL.World;
-  var SAVE_KEY = "curse-of-dragon-save";
-  var LEGACY_KEY = "seeded-deep-save-v2"; // pre-rename key, migrated once
+  var Storage = RL.Storage; // single gateway to localStorage (js/storage.js)
+  var SAVE_KEY = Storage.KEYS.save;
+  var LEGACY_KEY = Storage.KEYS.legacySave; // pre-rename key, migrated once
   var SAVE_VERSION = 5;
 
   // v2/v3/v4 payloads are all accepted structurally; the mapW/mapH check
@@ -20,15 +21,13 @@
   /* Raw save payload: current key first, then the legacy key (migrating
      its content over and removing the old entry). */
   function rawSave() {
-    try {
-      var raw = localStorage.getItem(SAVE_KEY);
-      if (raw) return raw;
-      var legacy = localStorage.getItem(LEGACY_KEY);
-      if (!legacy) return null;
-      localStorage.setItem(SAVE_KEY, legacy);
-      localStorage.removeItem(LEGACY_KEY);
-      return legacy;
-    } catch (e) { return null; }
+    var raw = Storage.getRaw(SAVE_KEY, null);
+    if (raw) return raw;
+    var legacy = Storage.getRaw(LEGACY_KEY, null);
+    if (!legacy) return null;
+    Storage.setRaw(SAVE_KEY, legacy);
+    Storage.remove(LEGACY_KEY);
+    return legacy;
   }
 
   /* Fresh node list with live state, ids continuing after `startId`. */
@@ -77,14 +76,10 @@
   /* Remove fossil entries from ancient versions that no current code can
      load - they only ever confuse the storage view. */
   Save.prune = function () {
-    try {
-      var doomed = [];
-      for (var i = 0; i < localStorage.length; i++) {
-        var k = localStorage.key(i);
-        if (/^seeded-deep-save-(v0|v1)$/.test(k)) doomed.push(k);
-      }
-      for (var d = 0; d < doomed.length; d++) localStorage.removeItem(doomed[d]);
-    } catch (e) { /* ignore */ }
+    var doomed = Storage.keys().filter(function (k) {
+      return /^seeded-deep-save-(v0|v1)$/.test(k);
+    });
+    for (var d = 0; d < doomed.length; d++) Storage.remove(doomed[d]);
   };
 
   Save.has = function () {
@@ -139,12 +134,7 @@
   };
 
   Save.write = function (state) {
-    try {
-      localStorage.setItem(SAVE_KEY, Save.serialize(state));
-      return true;
-    } catch (e) {
-      return false;
-    }
+    return Storage.setRaw(SAVE_KEY, Save.serialize(state));
   };
 
   /* Rebuild a playable state from the save. Returns null on failure.
@@ -221,6 +211,6 @@
   };
 
   Save.clear = function () {
-    try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ }
+    Storage.remove(SAVE_KEY);
   };
 })();

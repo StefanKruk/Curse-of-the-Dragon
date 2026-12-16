@@ -9,9 +9,8 @@
    condition now holds. DOM-free, like the rest of the rule core.
    --------------------------------------------------------------------------- */
 (function () {
-  var ACHV_KEY = "curse-of-dragon-achv";
-  var SCORE_KEY = "curse-of-dragon-score";
-
+  // persistence goes through RL.Storage; unlocks are announced on the event
+  // bus so browser-side feedback (logs, sfx) stays out of the engine
   RL.Achievements = {
     list: [],      // registration order, one entry per achievement module
     byId: {},
@@ -28,20 +27,17 @@
     },
 
     load: function () {
-      try {
-        var a = localStorage.getItem(ACHV_KEY);
-        if (a) this.unlocked = JSON.parse(a);
-        var s = localStorage.getItem(SCORE_KEY);
-        if (s) this.score = JSON.parse(s);
-      } catch (e) { /* ignore */ }
+      this.unlocked = RL.Storage.get(RL.Storage.KEYS.achv, {}) || {};
+      this.score = RL.Storage.get(RL.Storage.KEYS.score, 0) || 0;
     },
     persist: function () {
-      try { localStorage.setItem(ACHV_KEY, JSON.stringify(this.unlocked)); } catch (e) { /* ignore */ }
+      RL.Storage.set(RL.Storage.KEYS.achv, this.unlocked);
     },
     unlock: function (name) {
       if (this.unlocked[name]) return;
       this.unlocked[name] = true;
       this.persist();
+      RL.Events.emit("achv:unlocked", { id: name });
     },
 
     /* Run every registered condition against the state and unlock the ones
@@ -66,7 +62,7 @@
     count: function () { return Object.keys(this.unlocked).length; },
     addScore: function (delta) {
       this.score += delta;
-      try { localStorage.setItem(SCORE_KEY, JSON.stringify(this.score)); } catch (e) { /* ignore */ }
+      RL.Storage.set(RL.Storage.KEYS.score, this.score);
     },
     getScore: function () { return this.score; },
   };

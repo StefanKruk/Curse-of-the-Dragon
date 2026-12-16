@@ -14,6 +14,8 @@ global.localStorage = {
 };
 
 require("../js/rng.js");
+require("../js/storage.js");
+require("../js/events.js");
 require("../js/i18n.js");
 require("../js/sound.js");
 require("../js/music.js");
@@ -1446,6 +1448,37 @@ section("Achievement engine");
     RL.Achievements.progressOf(st, "survive") === Math.min(RL.CFG.SURVIVE_TURNS, st.turn));
 }
 
+// ---------------------------------------------------------------- storage & events
+section("Storage adapter & event bus");
+{
+  const S = RL.Storage;
+  S.set("rl-test-obj", { a: 1, b: [2] });
+  check("storage round-trips JSON",
+    JSON.stringify(S.get("rl-test-obj", null)) === '{"a":1,"b":[2]}');
+  check("storage fallback on missing key", S.get("rl-test-missing", "fb") === "fb");
+  localStorage.setItem("rl-test-bad", "{not json");
+  check("storage survives corrupt JSON", S.get("rl-test-bad", "fb") === "fb");
+  S.setRaw("rl-test-raw", "0");
+  check("storage raw round-trip", S.getRaw("rl-test-raw", null) === "0");
+  S.remove("rl-test-obj"); S.remove("rl-test-bad"); S.remove("rl-test-raw");
+
+  let got = [];
+  const fn = (info) => got.push(info.id);
+  RL.Events.on("rl-test", fn);
+  RL.Events.emit("rl-test", { id: "a" });
+  RL.Events.off("rl-test", fn);
+  RL.Events.emit("rl-test", { id: "b" });
+  check("event bus delivers and unsubscribes", got.length === 1 && got[0] === "a");
+
+  // unlocks announce themselves on the bus
+  const seen = [];
+  RL.Events.on("achv:unlocked", (info) => seen.push(info.id));
+  RL.Achievements.unlock("rl-bus-probe");
+  check("unlock emits on the bus", seen.indexOf("rl-bus-probe") !== -1);
+  delete RL.Achievements.unlocked["rl-bus-probe"];
+  RL.Achievements.persist();
+}
+
 // ---------------------------------------------------------------- data schema
 section("Data schema");
 {
@@ -1632,7 +1665,7 @@ section("i18n coverage for gear & materials");
     "phase.label", "phase.dawn", "phase.day", "phase.dusk", "phase.night",
     "log.nightfall", "log.dawndissolve",
     "achv.title", "achv.firstkill", "achv.unique", "achv.ring5", "achv.survive",
-    "achv.win", "achv.close", "menu.achv", "st.quests",
+    "achv.win", "achv.close", "menu.achv", "st.quests", "log.achv",
   ];
   const saved = RL.lang;
   const missing = [];

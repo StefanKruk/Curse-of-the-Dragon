@@ -596,6 +596,14 @@
   function boot() {
     RL.Save.prune(); // drop unloadable fossils from ancient versions
     RL.UI.init();
+    // achievement feedback through the event bus: the engine never calls us
+    RL.Events.on("achv:unlocked", function (info) {
+      var st = RL.UI.state;
+      if (!st || st.over) return;
+      RL.Game.log(st, t("log.achv", { name: RL.t("achv." + info.id) }), "loot");
+      RL.Sound.play("levelup");
+      RL.UI.renderAll(st);
+    });
     els.titleArt = document.getElementById("title-art");
     els.titleTag = document.getElementById("title-tag");
     els.titleGoal = document.getElementById("title-goal");

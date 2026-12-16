@@ -15,10 +15,10 @@
     levelup: 1, death: 1, victory: 1, ui: 1,
   };
 
-  var SOUND_KEY = "curse-of-dragon-sound";
+  // mute persistence goes through RL.Storage (js/storage.js)
   var ctx = null, master = null, noiseBuf = null, duckScale = 1;
   var muted = false;
-  try { muted = localStorage.getItem(SOUND_KEY) === "0"; } catch (e) { /* no storage */ }
+  muted = RL.Storage.getRaw(RL.Storage.KEYS.sound) === "0";
 
   var Sound = (RL.Sound = {});
 
@@ -54,7 +54,7 @@
 
   Sound.toggle = function () {
     muted = !muted;
-    try { localStorage.setItem(SOUND_KEY, muted ? "0" : "1"); } catch (e) { /* ignore */ }
+    RL.Storage.setRaw(RL.Storage.KEYS.sound, muted ? "0" : "1");
     return muted;
   };
 

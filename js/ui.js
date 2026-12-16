@@ -420,12 +420,20 @@
     var seg1 = "== " + t("game.title") + " ==   " + t("top.seed") + ": " + state.seed + "   ";
     var seg3 = "   " + t("top.ring") + " " + ring + "   " + t("top.turn") + " " + state.turn +
       "   " + t(cls.name) + " Lv" + p.level + " == ";
-    var plain = seg1 + region + seg3;
+    // audio state rides in the top bar: always visible, never clipped.
+    // Placed before seg3 so narrow-window truncation cuts ring/turn first.
+    var soundOn = !RL.Sound.muted();
+    var musicOn = RL.Music.enabled();
+    var audioSound = "[m] " + (soundOn ? t("menu.on") : t("menu.off"));
+    var audioMusic = "[x] " + (musicOn ? t("menu.on") : t("menu.off"));
+    var plain = seg1 + region + "   " + audioSound + "   " + audioMusic + seg3;
     var segs;
     if (plain.length <= totalW) {
       segs = [
         [seg1, "c-topbar"],
         [region, bio.cls],
+        ["   " + audioSound, soundOn ? "c-gold" : "c-dim"],
+        ["   " + audioMusic, musicOn ? "c-gold" : "c-dim"],
         [seg3, "c-topbar"],
       ];
     } else {

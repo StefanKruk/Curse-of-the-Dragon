@@ -127,6 +127,19 @@
     refreshTitle();
   }
 
+  /* Live sound/music state on the title screen, so the M/X toggles are
+     verifiable before the game even starts. */
+  function renderAudioRow() {
+    var soundOn = !RL.Sound.muted();
+    var musicOn = RL.Music.enabled();
+    els.audioRow.innerHTML =
+      '<span class="' + (soundOn ? "c-gold" : "c-dim") + '">[m] ' + t("st.sound") +
+        ": " + (soundOn ? t("menu.on") : t("menu.off")) + "</span>" +
+      '&nbsp;&nbsp; ' +
+      '<span class="' + (musicOn ? "c-gold" : "c-dim") + '">[x] ' + t("st.music") +
+        ": " + (musicOn ? t("menu.on") : t("menu.off")) + "</span>";
+  }
+
   function refreshContinue() {
     var info = RL.Save.info();
     if (!info) {
@@ -171,6 +184,7 @@
     renderClassList();
     renderClassDesc();
     renderLangRow();
+    renderAudioRow();
     refreshContinue();
     fitTitle();
   }
@@ -314,11 +328,13 @@
       if (key === "m" || key === "M") {
         var nowMuted = RL.Sound.toggle();
         if (!nowMuted) RL.Sound.play("gold"); // audible confirmation when switching on
+        renderAudioRow();
         return;
       }
       if (key === "x" || key === "X") {
         var musicOn = RL.Music.toggle();
         if (musicOn) RL.Sound.play("gold");
+        renderAudioRow();
         return;
       }
       return;
@@ -548,6 +564,7 @@
     els.classLabel = document.getElementById("class-label");
     els.classDesc = document.getElementById("class-desc");
     els.langRow = document.getElementById("lang-row");
+    els.audioRow = document.getElementById("audio-row");
     els.btnStart = document.getElementById("btn-start");
     els.btnContinue = document.getElementById("btn-continue");
     els.seedReroll = document.getElementById("seed-reroll");

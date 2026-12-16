@@ -416,17 +416,6 @@
   };
 
   RL.World.computeFov = function (map, px, py, radius) {
-    // inside a walled city the fog lifts entirely: everything is in sight
-    // (cities are lit sanctuaries). Only current vision is lifted - the
-    // explored memory is NOT filled, so leaving the city restores fog.
-    var towns = map.towns || [];
-    for (var ti = 0; ti < towns.length; ti++) {
-      if (cheb(px, py, towns[ti].x, towns[ti].y) <= CFG.TOWN_SAFE) {
-        map.visible.fill(1);
-        map.explored[idx(px, py)] = 1;
-        return;
-      }
-    }
     var R = radius || CFG.FOV_RADIUS;
     map.visible.fill(0);
     var R2 = (R + 0.5) * (R + 0.5);
@@ -443,5 +432,23 @@
     }
     map.explored[idx(px, py)] = 1;
     map.visible[idx(px, py)] = 1;
+
+    // standing inside a walled city: the city precinct itself is fully lit
+    // and remembered (cities are lantern-lit sanctuaries) - but the world
+    // beyond the walls stays fogged exactly as before
+    var towns = map.towns || [];
+    for (var ti = 0; ti < towns.length; ti++) {
+      if (cheb(px, py, towns[ti].x, towns[ti].y) > CFG.TOWN_SAFE) continue;
+      var ct = towns[ti], CR = CFG.TOWN_SAFE;
+      for (var cdy = -CR; cdy <= CR; cdy++) {
+        for (var cdx = -CR; cdx <= CR; cdx++) {
+          var cx = ct.x + cdx, cy2 = ct.y + cdy;
+          if (!inBounds(cx, cy2)) continue;
+          map.visible[idx(cx, cy2)] = 1;
+          map.explored[idx(cx, cy2)] = 1;
+        }
+      }
+      break; // only the city you are standing in
+    }
   };
 })();

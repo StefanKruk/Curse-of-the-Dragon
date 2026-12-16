@@ -534,18 +534,49 @@ section("Smith upgrades");
 // ---------------------------------------------------------------- city fog lift
 section("City fog lift");
 {
+  const R = RL.CFG.TOWN_SAFE;
+  function areaState(map, town, arr) {
+    for (let dy = -R; dy <= R; dy++) {
+      for (let dx = -R; dx <= R; dx++) {
+        if (arr[World.idx(town.x + dx, town.y + dy)] !== 1) return false;
+      }
+    }
+    return true;
+  }
+
   const st = RL.Game.newGame("fog-test", "warrior");
-  // spawn is at the gate, inside the sanctuary: fog must be off immediately
-  check("gate spawn: whole map in sight", st.map.visible.every(v => v === 1));
-  check("gate spawn: world is NOT memorized (fog returns outside)",
-    !st.map.explored.every(v => v === 1));
+  const town0 = st.map.towns[0];
+  // spawn is at the gate, inside the sanctuary: the city is lit, the wilds are not
+  check("gate spawn: the city precinct is fully lit", areaState(st.map, town0, st.map.visible));
+  check("gate spawn: the wilds stay fogged", !st.map.visible.every(v => v === 1));
 
-  const town = st.map.towns[1];
-  st.player.x = town.x; st.player.y = town.y;
+  // far land outside every city is neither visible nor remembered at spawn
+  function farWildTile() {
+    for (let i = 0; i < 4000; i++) {
+      const x = 5 + (i * 37) % (RL.CFG.MAP_W - 10);
+      const y = 5 + (i * 53) % (RL.CFG.MAP_H - 10);
+      let near = false;
+      for (const t of st.map.towns) {
+        if (Math.max(Math.abs(x - t.x), Math.abs(y - t.y)) <= R + 3) near = true;
+      }
+      if (!near) return { x, y };
+    }
+    return null;
+  }
+  const far = farWildTile();
+  check("found a far wild tile", !!far);
+  check("far wilds stay unexplored at spawn",
+    st.map.explored[World.idx(far.x, far.y)] !== 1 && st.map.visible[World.idx(far.x, far.y)] !== 1);
+
+  // stand in the second city: it lights up, the rest of the world does not
+  const town1 = st.map.towns[1];
+  st.player.x = town1.x; st.player.y = town1.y;
   RL.Game.act(st, { type: "wait" });
-  check("standing in a city: whole map visible", st.map.visible.every(v => v === 1));
+  check("in a city: that city is fully lit", areaState(st.map, town1, st.map.visible));
+  check("in a city: the rest of the map stays fogged", !st.map.visible.every(v => v === 1));
+  check("in a city: the visited city is remembered", areaState(st.map, town1, st.map.explored));
 
-  // step out into the wilds: fog of war returns
+  // step out into the wilds: normal fog of war
   let wild = null;
   for (let i = 0; i < 2000 && !wild; i++) {
     const wx = 5 + (i * 37) % (RL.CFG.MAP_W - 10);
@@ -554,14 +585,15 @@ section("City fog lift");
     if (RL.Game.inTown(st, wx, wy)) continue;
     let near = false;
     for (const t of st.map.towns) {
-      if (Math.max(Math.abs(wx - t.x), Math.abs(wy - t.y)) <= RL.CFG.TOWN_SAFE + 2) near = true;
+      if (Math.max(Math.abs(wx - t.x), Math.abs(wy - t.y)) <= R + 2) near = true;
     }
     if (!near) wild = { x: wx, y: wy };
   }
   check("found a wild spot outside every city", !!wild);
   st.player.x = wild.x; st.player.y = wild.y;
   RL.Game.act(st, { type: "wait" });
-  check("outside cities: fog of war applies again", !st.map.visible.every(v => v === 1));
+  check("outside cities: fog of war applies", !st.map.visible.every(v => v === 1));
+  check("outside: the city you left stays remembered", areaState(st.map, town1, st.map.explored));
   let localVisible = false;
   for (let dy = -2; dy <= 2; dy++) {
     for (let dx = -2; dx <= 2; dx++) {
@@ -570,10 +602,10 @@ section("City fog lift");
   }
   check("local vision still works outside", localVisible);
 
-  // re-entering a city lifts the fog again
-  st.player.x = st.map.towns[0].x; st.player.y = st.map.towns[0].y;
+  // re-entering a city lights it up again
+  st.player.x = town0.x; st.player.y = town0.y;
   RL.Game.act(st, { type: "wait" });
-  check("re-entering a city lifts fog again", st.map.visible.every(v => v === 1));
+  check("re-entering a city lights it again", areaState(st.map, town0, st.map.visible));
 }
 
 // ---------------------------------------------------------------- town sanctuary

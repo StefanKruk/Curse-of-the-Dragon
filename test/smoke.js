@@ -1041,6 +1041,7 @@ section("i18n coverage for gear & materials");
     "log.enchanted", "log.enchpoor", "log.enchalready",
     "shop.enchant", "shop.enchanthint", "shop.wizardhint",
     "help.dun", "help.d1", "help.d2", "help.e1",
+    "st.sound", "st.music",
   ];
   const saved = RL.lang;
   const missing = [];

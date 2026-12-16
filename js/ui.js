@@ -376,6 +376,17 @@
       if (mc > 0) C.push({ t: RL.t(RL.MATERIALS[mk].nameKey) + ": " + mc, c: "c-stat" });
     }
     C.push({ t: t("st.ring", { r: ring, max: CFG.RING_MAX }), c: ring >= 3 ? "c-hpbar-low" : "c-dim" });
+    // persistent audio state, so the M/X toggles are always verifiable
+    var soundOn = !RL.Sound.muted();
+    C.push({
+      t: "[m] " + t("st.sound") + ": " + (soundOn ? t("menu.on") : t("menu.off")),
+      c: soundOn ? "c-gold" : "c-dim",
+    });
+    var musicOn2 = RL.Music.enabled();
+    C.push({
+      t: "[x] " + t("st.music") + ": " + (musicOn2 ? t("menu.on") : t("menu.off")),
+      c: musicOn2 ? "c-gold" : "c-dim",
+    });
     // nearest visible foe with an HP bar, so mob health is always readable
     var foe = null, foeD = 99;
     for (var i = 0; i < state.monsters.length; i++) {

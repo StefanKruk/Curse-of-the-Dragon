@@ -492,6 +492,9 @@
     }
     if (name === "menu") {
       if (key === "Escape") { RL.UI.hideOverlay(); return; }
+      // audio toggles work from the menu too, matching the M/X hotkeys
+      if (key === "m" || key === "M") { RL.Sound.toggle(); RL.UI.renderOverlay(); return; }
+      if (key === "x" || key === "X") { RL.Music.toggle(); RL.UI.renderOverlay(); return; }
       if (key === "1") {
         doManualSave(); // logs + re-renders, menu stays open
         return;

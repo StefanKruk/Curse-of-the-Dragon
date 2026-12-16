@@ -1482,6 +1482,19 @@ section("Storage adapter & event bus");
 // ---------------------------------------------------------------- data schema
 section("Data schema");
 {
+  // the schema is built from objects: SchemaType instances with prototype
+  // methods, frozen field descriptor objects, enumerable kinds
+  check("schema types are objects with check methods",
+    typeof RL.Schema.types.state.check === "function" &&
+    typeof RL.Schema.types.player.check === "function");
+  check("schema field descriptors are objects",
+    RL.Schema.types.state.fields.seed.type === "string" &&
+    RL.Schema.types.player.fields.head.optional !== true &&
+    RL.Schema.types.player.fields.head.nullable === true);
+  check("schema kinds enumerable via getter",
+    RL.Schema.kindNames.indexOf("state") !== -1 &&
+    RL.Schema.kindNames.indexOf("save") !== -1);
+
   const st = RL.Game.newGame("schema-shape", "warrior");
   let r = RL.Schema.validateState(st);
   check("fresh state matches the schema", r.ok, r.missing.concat(r.wrong).join(","));

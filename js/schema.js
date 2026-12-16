@@ -1,15 +1,24 @@
 /* ---------------------------------------------------------------------------
    schema.js - the authoritative shape of every data object the core passes
-   around. Two layers:
+   around, written as plain JavaScript objects (see MDN's "Working with
+   objects": https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Working_with_objects).
 
-   1. JSDoc typedefs below: the human-readable contract (fields, types,
-      meaning). Keep them in sync with the field table.
-   2. RL.Schema.fields + RL.Schema.check/validateState/validateSave: the same
-      contract in machine-readable form. The smoke suite validates live
-      states and save payloads against it, so a field that appears, moves or
-      disappears breaks the tests instead of a save migration.
+   Structure:
+   - SchemaType: a constructor function; each data object (state, player,
+     monster, ...) gets one instance whose `fields` property is a frozen
+     plain object mapping field name -> field descriptor object
+     ({ type, optional?, nullable? }). Methods live on the prototype
+     (SchemaType.prototype.check), so every instance shares them.
+   - RL.Schema: the public object - holds the `types` object of SchemaType
+     instances, a getter enumerating the kind names, and the validation
+     entry points (check / validateState / validateSave).
 
-   DOM-free like the rest of the rule core.
+   Field enumeration uses Object.keys / Object.hasOwn per the guide's
+   "Enumerating properties" section. The JSDoc typedefs below remain the
+   human-readable contract; the objects below are the machine-checked one.
+   The smoke suite validates live states and save payloads against them.
+
+   DOM-free: headless tests shim localStorage and drive this like the rest.
    --------------------------------------------------------------------------- */
 (function () {
   "use strict";
@@ -70,7 +79,7 @@
 
      @typedef {Object} GameMap
      @property {Uint8Array} pass,explored,visible
-     @property {Uint8Array|Array} biome
+     @property {Uint8Array} biome
      @property {Array} towns,buildings
      @property {Object} shrine
 
@@ -95,7 +104,8 @@
      @property {number}  lastPhase?
      --------------------------------------------------------------------------- */
 
-  var T = {
+  // ---------------------------------------------------------- type predicates
+  var TYPES = {
     number: function (v) { return typeof v === "number" && isFinite(v); },
     string: function (v) { return typeof v === "string"; },
     boolean: function (v) { return typeof v === "boolean"; },
@@ -104,103 +114,145 @@
     bytes: function (v) { return v instanceof Uint8Array; },
   };
 
-  // field spec: { n: name, t: type, opt?: optional, null?: null allowed }
+  // ---------------------------------------------------------- SchemaType
+  /* One instance per data object. `fields` is a frozen plain object
+     (name -> descriptor object); shorthand string specs are normalized into
+     descriptor objects so every field has the same shape. Methods live on the
+     prototype, shared by all instances. */
+  function SchemaType(name, fields) {
+    this.name = name;
+    this.fields = Object.freeze(this.normalize(fields));
+  }
+
+  SchemaType.prototype.normalize = function (fields) {
+    var out = {};
+    var keys = Object.keys(fields);
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      var spec = fields[k];
+      out[k] = Object.freeze(typeof spec === "string" ? { type: spec } : spec);
+    }
+    return out;
+  };
+
+  /* Own field names of this schema (enumerating properties, MDN style). */
+  SchemaType.prototype.fieldNames = function () {
+    return Object.keys(this.fields);
+  };
+
+  /* Check one object against this schema: { ok, missing, wrong }. */
+  SchemaType.prototype.check = function (obj) {
+    var res = { ok: true, missing: [], wrong: [] };
+    if (obj === null || typeof obj !== "object") {
+      return { ok: false, missing: ["<" + this.name + ">"], wrong: [] };
+    }
+    var names = this.fieldNames();
+    for (var i = 0; i < names.length; i++) {
+      var name = names[i];
+      var spec = this.fields[name];
+      if (!Object.hasOwn(obj, name) || obj[name] === undefined) {
+        if (!spec.optional) res.missing.push(this.name + "." + name);
+        continue;
+      }
+      var v = obj[name];
+      if (v === null) {
+        if (!spec.nullable) res.wrong.push(this.name + "." + name);
+        continue;
+      }
+      var test = TYPES[spec.type];
+      if (!test || !test(v)) res.wrong.push(this.name + "." + name + " (" + spec.type + ")");
+    }
+    res.ok = res.missing.length === 0 && res.wrong.length === 0;
+    return res;
+  };
+
+  // ---------------------------------------------------------- the type object
   RL.Schema = {
-    types: T,
-    fields: {
-      state: [
-        { n: "seed", t: "string" }, { n: "turn", t: "number" }, { n: "nextId", t: "number" },
-        { n: "rng", t: "object" }, { n: "player", t: "object" }, { n: "map", t: "object" },
-        { n: "monsters", t: "array" }, { n: "items", t: "array" }, { n: "npcs", t: "array" },
-        { n: "shops", t: "array" }, { n: "nodes", t: "array" }, { n: "msgs", t: "array" },
-        { n: "quests", t: "array" }, { n: "dungeons", t: "array" }, { n: "puzzles", t: "array" },
-        { n: "openedDoors", t: "array" }, { n: "slainBosses", t: "array" },
-        { n: "over", t: "boolean" },
-        { n: "hunterSpawned", t: "boolean", opt: true }, { n: "lastPhase", t: "number", opt: true },
-      ],
-      map: [
-        { n: "pass", t: "bytes" }, { n: "biome", t: "bytes" },
-        { n: "explored", t: "bytes" }, { n: "visible", t: "bytes" },
-        { n: "towns", t: "array" }, { n: "shrine", t: "object" }, { n: "buildings", t: "array" },
-      ],
-      player: [
-        { n: "cls", t: "string" }, { n: "x", t: "number" }, { n: "y", t: "number" },
-        { n: "str", t: "number" }, { n: "dex", t: "number" }, { n: "int", t: "number" },
-        { n: "vit", t: "number" }, { n: "level", t: "number" }, { n: "xp", t: "number" },
-        { n: "points", t: "number" }, { n: "hp", t: "number" }, { n: "mana", t: "number" },
-        { n: "gold", t: "number" }, { n: "kills", t: "number" },
-        { n: "weapon", t: "object" }, { n: "armor", t: "object" },
-        { n: "head", t: "object", null: true }, { n: "hands", t: "object", null: true },
-        { n: "feet", t: "object", null: true },
-        { n: "inv", t: "array" },
-        { n: "quests", t: "array", opt: true }, { n: "questsDone", t: "array", opt: true },
-        { n: "statuses", t: "array", opt: true }, { n: "cds", t: "object", opt: true },
-        { n: "amuletTaken", t: "boolean", opt: true }, { n: "victory", t: "boolean", opt: true },
-      ],
-      monster: [
-        { n: "id", t: "number" }, { n: "type", t: "string" }, { n: "x", t: "number" },
-        { n: "y", t: "number" }, { n: "hp", t: "number" }, { n: "maxHp", t: "number" },
-        { n: "dmg", t: "array" }, { n: "xp", t: "number" }, { n: "evd", t: "number" },
-        { n: "aggro", t: "boolean" }, { n: "phase", t: "number" }, { n: "elite", t: "boolean" },
-        { n: "hunter", t: "boolean" },
-        { n: "statuses", t: "array", opt: true }, { n: "nightSpawn", t: "boolean", opt: true },
-      ],
-      npc: [
-        { n: "id", t: "number" }, { n: "kind", t: "string" }, { n: "town", t: "number" },
-        { n: "x", t: "number" }, { n: "y", t: "number" }, { n: "name", t: "string" },
-      ],
-      shop: [
-        { n: "kind", t: "string" }, { n: "town", t: "number" }, { n: "stock", t: "array" },
-      ],
-      node: [
-        { n: "id", t: "number" }, { n: "x", t: "number" }, { n: "y", t: "number" },
-        { n: "kind", t: "string" }, { n: "ready", t: "boolean" }, { n: "respawnAt", t: "number" },
-      ],
-      dungeon: [
-        { n: "id", t: "number" }, { n: "tier", t: "number" }, { n: "nameKey", t: "string" },
-        { n: "x0", t: "number" }, { n: "y0", t: "number" }, { n: "x1", t: "number" },
-        { n: "y1", t: "number" }, { n: "doorX", t: "number" }, { n: "doorY", t: "number" },
-        { n: "boss", t: "string", opt: true },
-      ],
-      groundItem: [
-        { n: "id", t: "number" }, { n: "kind", t: "string" }, { n: "x", t: "number" },
-        { n: "y", t: "number" },
-      ],
-      save: [
-        { n: "v", t: "number" }, { n: "mapW", t: "number" }, { n: "mapH", t: "number" },
-        { n: "when", t: "number" }, { n: "seed", t: "string" }, { n: "turn", t: "number" },
-        { n: "nextId", t: "number" }, { n: "region", t: "string" }, { n: "rng", t: "object" },
-        { n: "player", t: "object" }, { n: "monsters", t: "array" }, { n: "items", t: "array" },
-        { n: "npcs", t: "array" }, { n: "shops", t: "array" }, { n: "exploredB64", t: "string" },
-        { n: "nodes", t: "array", opt: true }, { n: "openedDoors", t: "array", opt: true },
-        { n: "slainBosses", t: "array", opt: true },
-        { n: "hunterSpawned", t: "boolean", opt: true }, { n: "lastPhase", t: "number", opt: true },
-      ],
+    TYPES: TYPES,
+
+    /* One SchemaType object per data object of the game. */
+    types: {
+      state: new SchemaType("state", {
+        seed: "string", turn: "number", nextId: "number",
+        rng: "object", player: "object", map: "object",
+        monsters: "array", items: "array", npcs: "array", shops: "array",
+        nodes: "array", msgs: "array", quests: "array", dungeons: "array",
+        puzzles: "array", openedDoors: "array", slainBosses: "array",
+        over: "boolean",
+        hunterSpawned: { type: "boolean", optional: true },
+        lastPhase: { type: "number", optional: true },
+      }),
+      map: new SchemaType("map", {
+        pass: "bytes", biome: "bytes", explored: "bytes", visible: "bytes",
+        towns: "array", shrine: "object", buildings: "array",
+      }),
+      player: new SchemaType("player", {
+        cls: "string", x: "number", y: "number",
+        str: "number", dex: "number", int: "number", vit: "number",
+        level: "number", xp: "number", points: "number",
+        hp: "number", mana: "number", gold: "number", kills: "number",
+        weapon: "object", armor: "object",
+        head: { type: "object", nullable: true },
+        hands: { type: "object", nullable: true },
+        feet: { type: "object", nullable: true },
+        inv: "array",
+        quests: { type: "array", optional: true },
+        questsDone: { type: "array", optional: true },
+        statuses: { type: "array", optional: true },
+        cds: { type: "object", optional: true },
+        amuletTaken: { type: "boolean", optional: true },
+        victory: { type: "boolean", optional: true },
+      }),
+      monster: new SchemaType("monster", {
+        id: "number", type: "string", x: "number", y: "number",
+        hp: "number", maxHp: "number", dmg: "array", xp: "number",
+        evd: "number", aggro: "boolean", phase: "number",
+        elite: "boolean", hunter: "boolean",
+        statuses: { type: "array", optional: true },
+        nightSpawn: { type: "boolean", optional: true },
+      }),
+      npc: new SchemaType("npc", {
+        id: "number", kind: "string", town: "number",
+        x: "number", y: "number", name: "string",
+      }),
+      shop: new SchemaType("shop", {
+        kind: "string", town: "number", stock: "array",
+      }),
+      node: new SchemaType("node", {
+        id: "number", x: "number", y: "number", kind: "string",
+        ready: "boolean", respawnAt: "number",
+      }),
+      dungeon: new SchemaType("dungeon", {
+        id: "number", tier: "number", nameKey: "string",
+        x0: "number", y0: "number", x1: "number", y1: "number",
+        doorX: "number", doorY: "number",
+        boss: { type: "string", optional: true },
+      }),
+      groundItem: new SchemaType("groundItem", {
+        id: "number", kind: "string", x: "number", y: "number",
+      }),
+      save: new SchemaType("save", {
+        v: "number", mapW: "number", mapH: "number", when: "number",
+        seed: "string", turn: "number", nextId: "number", region: "string",
+        rng: "object", player: "object",
+        monsters: "array", items: "array", npcs: "array", shops: "array",
+        exploredB64: "string",
+        nodes: { type: "array", optional: true },
+        openedDoors: { type: "array", optional: true },
+        slainBosses: { type: "array", optional: true },
+        hunterSpawned: { type: "boolean", optional: true },
+        lastPhase: { type: "number", optional: true },
+      }),
     },
 
-    /* Check one object against one field spec. Returns { ok, missing, wrong }. */
+    /* Getter: the catalog of schema kinds (MDN "Defining getters"). */
+    get kindNames() { return Object.keys(this.types); },
+
+    /* Check one object against one named schema. */
     check: function (obj, kind) {
-      var res = { ok: true, missing: [], wrong: [] };
-      var specs = this.fields[kind];
-      if (!specs) return { ok: false, missing: ["<no spec: " + kind + ">"], wrong: [] };
-      if (obj === null || typeof obj !== "object") {
-        return { ok: false, missing: ["<" + kind + ">"], wrong: [] };
-      }
-      for (var i = 0; i < specs.length; i++) {
-        var f = specs[i];
-        var v = obj[f.n];
-        if (v === undefined) {
-          if (!f.opt) res.missing.push(kind + "." + f.n);
-          continue;
-        }
-        if (v === null) {
-          if (!f.null) res.wrong.push(kind + "." + f.n);
-          continue;
-        }
-        if (!T[f.t](v)) res.wrong.push(kind + "." + f.n + " (" + f.t + ")");
-      }
-      res.ok = res.missing.length === 0 && res.wrong.length === 0;
-      return res;
+      var t = this.types[kind];
+      if (!t) return { ok: false, missing: ["<no schema: " + kind + ">"], wrong: [] };
+      return t.check(obj);
     },
 
     merge: function (a, b) {
@@ -223,8 +275,10 @@
         ["shop", state.shops], ["node", state.nodes], ["dungeon", state.dungeons],
       ];
       for (var li = 0; li < lists.length; li++) {
-        var kind = lists[li][0], arr = lists[li][1] || [];
-        for (var i = 0; i < arr.length; i++) res = this.merge(res, this.check(arr[i], kind));
+        var arr = lists[li][1] || [];
+        for (var i = 0; i < arr.length; i++) {
+          res = this.merge(res, this.check(arr[i], lists[li][0]));
+        }
       }
       return res;
     },

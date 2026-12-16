@@ -103,9 +103,13 @@ and switchable on the title screen.
   and the window, so a 1920×1080 browser gets a ~131×31 tile map instead of a
   small fixed card.
 - **Day & night** — the turn counter drives a four-step phase (dawn, day,
-  dusk, night). At night your lantern burns lower (tighter field of view),
+  dusk, night), shown in the top bar and the stats panel so you always know
+  the hour. At night your lantern burns lower (tighter field of view),
   monsters detect you from further away, and the smith and merchant shut their
-  shutters — the inn and the wizard never close.
+  shutters — the inn and the wizard never close. Night is also when the wilds
+  fight back: at nightfall a small pack of hunting creatures rises near you
+  (never inside a town) and comes looking for you; at dawn they dissolve, so
+  packs never pile up.
 - **Weather** — rain and snow roll in on their own schedule: rain dims and
   cools the map palette and lowers the audio bed, snow lightens and whitens
   it. Pure atmosphere; no rule ever changes.

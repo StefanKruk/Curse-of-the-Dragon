@@ -1411,6 +1411,21 @@ section("Save / load with gear, materials & nodes");
       loaded.player.head === null && loaded.player.hands === null);
   }
 
+  // the night-transition tracker round-trips through the save
+  st.lastPhase = 2;
+  RL.Save.write(st);
+  const loadedPh = RL.Save.read();
+  check("lastPhase persists across save/load", loadedPh && loadedPh.lastPhase === 2);
+  // an older save without the field loads with the dawn default ...
+  const rawPh = JSON.parse(localStorage.getItem("curse-of-dragon-save"));
+  delete rawPh.lastPhase;
+  localStorage.setItem("curse-of-dragon-save", JSON.stringify(rawPh));
+  const loadedOld = RL.Save.read();
+  check("missing lastPhase defaults to dawn", loadedOld && loadedOld.lastPhase === 0);
+  // ... and triggers no night boundary on load (no spawns, no dissolves)
+  check("default tracker triggers no night boundary",
+    loadedOld && !loadedOld.monsters.some(m => m.nightSpawn));
+
   // v2 save under the legacy key -> migrated on load
   const raw = JSON.parse(localStorage.getItem("curse-of-dragon-save"));
   raw.v = 2;

@@ -5,6 +5,9 @@ no build step, no dependencies, no server-side code. Every pixel of the UI is
 drawn with characters: the colorful biome map, the status panels, the message
 log, shop menus, even the death skull and victory star are ASCII.
 
+**[▶ Play now](https://stefankruk.github.io/Curse-of-the-Dragon/)** — runs
+directly in your browser, nothing to install.
+
 Translated into **English, Italian, French, German and Dutch** (with automatic
 fallback to English for anything missing), detected from your browser language
 and switchable on the title screen.

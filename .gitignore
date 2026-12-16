@@ -1,0 +1,7 @@
+# IDE / editor settings — not part of the game
+.idea/
+.vscode/
+
+# OS noise
+Thumbs.db
+Desktop.ini

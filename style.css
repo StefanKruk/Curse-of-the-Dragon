@@ -1,0 +1,243 @@
+/* style.css - terminal aesthetic for The Seeded Deep */
+
+:root {
+  --bg: #0b0e14;
+  --fg: #c8d3f5;
+  --dim: #565f78;
+  --gold: #ffd166;
+  --panel: #11151f;
+  --line: #2c3444;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+body {
+  font-family: "Cascadia Mono", "Consolas", "Menlo", "DejaVu Sans Mono", "Courier New", monospace;
+  font-size: 15px;
+  line-height: 1.2;
+  min-width: 800px;
+}
+
+pre {
+  margin: 0;
+  font: inherit;
+  line-height: inherit;
+}
+
+.hidden { display: none !important; }
+
+#app {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100vh;
+}
+
+/* ---------------- title screen ---------------- */
+
+#screen-title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 24px 0;
+}
+
+#title-art {
+  color: var(--gold);
+  text-shadow: 0 0 12px rgba(255, 209, 102, 0.25);
+  margin-bottom: 6px;
+}
+
+#title-tag { margin-bottom: 26px; }
+
+#title-menu { width: 62ch; }
+
+.menu-row {
+  padding: 3px 8px;
+  white-space: pre;
+}
+
+.menu-label {
+  margin: 18px 0 4px 8px;
+  letter-spacing: 2px;
+}
+
+#seed-input {
+  font: inherit;
+  background: var(--panel);
+  color: var(--gold);
+  border: 1px solid var(--line);
+  padding: 2px 8px;
+  width: 22ch;
+  outline: none;
+  margin: 0 8px;
+}
+#seed-input:focus { border-color: var(--gold); }
+
+#class-list { margin-bottom: 6px; }
+
+.class-row {
+  padding: 2px 8px;
+  cursor: pointer;
+  white-space: pre;
+  color: var(--fg);
+}
+.class-row:hover { background: #161c2a; }
+.class-row.sel {
+  color: var(--gold);
+  background: #1a2030;
+}
+
+#class-desc {
+  color: var(--dim);
+  margin: 8px 0 20px 8px;
+  white-space: pre-wrap;
+}
+
+.c-start { color: var(--gold); }
+
+#btn-continue { margin-top: 2px; }
+
+#title-foot {
+  margin-top: 26px;
+  white-space: pre;
+}
+
+.clickable { cursor: pointer; }
+.clickable:hover {
+  background: var(--gold);
+  color: var(--bg);
+}
+.clickable.disabled,
+.clickable.disabled:hover {
+  cursor: default;
+  background: none;
+}
+.clickable.disabled { opacity: 0.55; }
+
+/* ---------------- game screen ---------------- */
+
+#screen-game {
+  padding: 10px 0 18px 0;
+  position: relative;
+}
+
+#middle {
+  display: flex;
+  flex-direction: row;
+  gap: 2ch;
+  margin: 4px 0;
+}
+
+#map {
+  border: 1px solid var(--line);
+  background: #07090d;
+  padding: 0;
+}
+
+#overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  background: rgba(4, 6, 10, 0.72);
+  z-index: 50;
+  overflow: auto;
+}
+
+#overlay-box {
+  margin: auto; /* centers when it fits, stays reachable when it doesn't */
+  background: #0d1119;
+  box-shadow: 0 0 40px rgba(0, 0, 0, 0.8);
+}
+
+/* ---------------- color classes ---------------- */
+
+.c-title   { color: var(--gold); }
+.c-title2  { color: var(--gold); }
+.c-text    { color: var(--fg); }
+.c-dim     { color: var(--dim); }
+.c-gold    { color: #e5c07b; }
+.c-link    { color: #61afef; }
+.c-desc    { color: var(--dim); }
+.c-border  { color: #3a4356; }
+.c-stat    { color: #9fd0ff; }
+.c-points  { color: var(--gold); font-weight: bold; }
+.c-topbar  { color: #8a919e; }
+.c-help    { color: var(--dim); }
+
+/* map */
+.c-black     { color: #07090d; }
+.c-wall      { color: #5b6577; }
+.c-wall-dim  { color: #2a3040; }
+.c-floor     { color: #39415a; }
+.c-floor-dim { color: #232939; }
+.c-player    { color: var(--gold); font-weight: bold; }
+.c-stairs      { color: #56b6c2; font-weight: bold; }
+.c-stairs-dim  { color: #2e565e; }
+
+/* monsters */
+.c-mob-beast     { color: #d19a66; }
+.c-mob-humanoid  { color: #e06c75; }
+.c-mob-undead    { color: #98c379; }
+.c-mob-caster    { color: #c678dd; }
+.c-mob-boss      { color: #ff4d6d; font-weight: bold; animation: pulse 1.2s infinite; }
+
+/* items */
+.c-gold-item { color: #e5c07b; }
+.c-heal      { color: #98c379; }
+.c-mana      { color: #61afef; }
+.c-boon      { color: #ff9e64; }
+.c-scroll    { color: #56b6c2; }
+.c-equip     { color: #abb2bf; }
+.c-amulet    { color: #f78c6c; font-weight: bold; animation: pulse 1s infinite; }
+.c-remembered { opacity: 0.55; }
+
+/* bars */
+.c-xpbar    { color: #e5c07b; }
+.c-hpbar    { color: #6ee07a; }
+.c-hpbar-low { color: #ff5555; }
+.c-mpbar    { color: #61afef; }
+
+/* log message colors */
+.c-log-info  { color: #8a919e; }
+.c-log-dim   { color: #565f78; }
+.c-log-hit   { color: #98c379; }
+.c-log-kill  { color: #6ee07a; }
+.c-log-hurt  { color: #e06c75; }
+.c-log-loot  { color: #e5c07b; }
+.c-log-lvl   { color: var(--gold); font-weight: bold; }
+.c-log-good  { color: #6ee07a; }
+.c-log-death { color: #ff5555; font-weight: bold; }
+.c-log-spell { color: #c678dd; }
+
+/* overlays */
+.c-art       { color: var(--fg); }
+.c-death     { color: #ff5555; font-weight: bold; }
+.c-death-art { color: #8a919e; }
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+::selection {
+  background: var(--gold);
+  color: var(--bg);
+}
+
+/* shrink to fit smaller windows */
+@media (max-width: 1020px) {
+  body { font-size: 12px; min-width: 640px; }
+}
+@media (max-width: 700px) {
+  body { font-size: 10px; }
+}

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Seeded Deep — an ASCII roguelike</title>
+<meta name="description" content="A seed-based ASCII roguelike. Ten depths, one amulet, no mercy. Runs entirely in your browser.">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230b0e14'/%3E%3Ctext x='8' y='13' font-family='monospace' font-size='14' fill='%23ffd166' text-anchor='middle'%3E%40%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+<div id="app">
+
+  <!-- ================= TITLE SCREEN ================= -->
+  <div id="screen-title" class="screen">
+    <pre id="title-art" class="c-title"></pre>
+    <pre id="title-tag" class="c-dim"></pre>
+
+    <div id="title-menu">
+      <div class="menu-row">
+        <span class="c-dim">SEED</span>
+        <input id="seed-input" maxlength="24" spellcheck="false" autocomplete="off">
+        <span id="seed-reroll" class="clickable c-link">[r]eroll</span>
+      </div>
+
+      <div class="menu-label c-dim">CHOOSE YOUR CLASS</div>
+      <div id="class-list"></div>
+      <pre id="class-desc" class="c-desc"></pre>
+
+      <div class="menu-row clickable c-start" id="btn-start">[Enter]  Begin the descent</div>
+      <div class="menu-row clickable" id="btn-continue"></div>
+    </div>
+
+    <pre id="title-foot" class="c-dim"></pre>
+  </div>
+
+  <!-- ================= GAME SCREEN ================= -->
+  <div id="screen-game" class="screen hidden">
+    <pre id="topbar"></pre>
+    <div id="middle">
+      <pre id="map"></pre>
+      <pre id="stats"></pre>
+    </div>
+    <pre id="log"></pre>
+    <pre id="helpbar"></pre>
+
+    <div id="overlay" class="hidden">
+      <div id="overlay-box"><pre id="overlay-content"></pre></div>
+    </div>
+  </div>
+
+</div>
+
+<script src="js/rng.js"></script>
+<script src="js/data.js"></script>
+<script src="js/dungeon.js"></script>
+<script src="js/game.js"></script>
+<script src="js/save.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

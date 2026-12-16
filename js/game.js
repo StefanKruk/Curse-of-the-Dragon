@@ -65,6 +65,13 @@
       over: false,
     };
     populateWorld(state);
+    // always start at the city gate, not the middle of the square
+    var gate = findGate(state, state.map.towns[0]);
+    if (gate) {
+      state.player.x = gate.x;
+      state.player.y = gate.y;
+      RL.World.computeFov(state.map, gate.x, gate.y);
+    }
     var d = Game.derived(state);
     state.player.hp = d.maxHp;
     state.player.mana = d.maxMana;
@@ -75,6 +82,27 @@
   };
 
   // ---------------------------------------------------------------- populate
+  /* Find a gate of the given town: prefer one whose outward step is
+     passable (i.e. the road side), else any gate on the wall ring. */
+  function findGate(state, town) {
+    var R = CFG.TOWN_WALL;
+    var first = null;
+    for (var dy = -R; dy <= R; dy++) {
+      for (var dx = -R; dx <= R; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== R) continue;
+        var x = town.x + dx, y = town.y + dy;
+        if (!RL.World.inBounds(x, y)) continue;
+        if (state.map.biome[RL.World.idx(x, y)] !== 14) continue;
+        var g = { x: x, y: y };
+        var ox = dx === 0 ? 0 : (dx > 0 ? 1 : -1);
+        var oy = dy === 0 ? 0 : (dy > 0 ? 1 : -1);
+        if (RL.World.passAt(state.map, x + ox, y + oy)) return g;
+        if (!first) first = g;
+      }
+    }
+    return first;
+  }
+
   Game.ringAt = function (state, x, y) {
     var t = state.map.towns[0];
     var d = Math.sqrt((x - t.x) * (x - t.x) + (y - t.y) * (y - t.y));

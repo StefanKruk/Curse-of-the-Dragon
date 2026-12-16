@@ -381,7 +381,12 @@
     window.addEventListener("beforeunload", function () {
       if (mode === "game" && state && !state.over) RL.Save.write(state);
     });
+    window.addEventListener("resize", function () {
+      RL.UI.layout();
+      if (mode === "game" && state) RL.UI.renderAll(state);
+    });
 
+    RL.UI.layout();
     RL.UI.showScreen("title");
     refreshTitle();
   }

@@ -11,7 +11,40 @@
 
   var el = {};
   var STATS_CW = 32; // stats box inner width
-  var TOTAL_W = CFG.VIEW_W + 2 + STATS_CW + 4; // map + gap + stats box
+  var totalW = CFG.VIEW_W + 2 + STATS_CW + 4; // map + gap + stats box
+
+  /* Size the game to the window: pick a font size, then derive the viewport
+     (in tiles) from the measured character grid. Called on boot and resize. */
+  UI.layout = function () {
+    var fs = 15;
+    if (window.innerWidth >= 1500) fs = 17;
+    if (window.innerWidth >= 1800) fs = 19;
+    document.body.style.fontSize = fs + "px";
+
+    // measure one character cell
+    var probe = document.createElement("span");
+    probe.style.position = "absolute";
+    probe.style.visibility = "hidden";
+    probe.style.whiteSpace = "pre";
+    probe.textContent = "00000000000000000000000000000000000000000000000000";
+    document.body.appendChild(probe);
+    var cw = probe.offsetWidth / 50;
+    var chh = probe.offsetHeight || fs * 1.2;
+    document.body.removeChild(probe);
+    if (!(cw > 0)) cw = fs * 0.6;
+
+    var availW = window.innerWidth - 24 - (STATS_CW + 4 + 2) * cw;
+    var vw = Math.floor(availW / cw);
+    vw = Math.max(41, Math.min(199, vw % 2 === 1 ? vw : vw - 1));
+    var chromeRows = 1 /*topbar*/ + (CFG.LOG_SHOW + 2) /*log box*/ + 2 /*help*/ + 3 /*padding*/;
+    var availH = window.innerHeight - chromeRows * chh;
+    var vh = Math.floor(availH / chh);
+    vh = Math.max(21, Math.min(45, vh % 2 === 1 ? vh : vh - 1));
+
+    CFG.VIEW_W = vw;
+    CFG.VIEW_H = vh;
+    totalW = vw + 2 + STATS_CW + 4;
+  };
 
   UI.init = function () {
     el.title = document.getElementById("screen-title");
@@ -178,7 +211,10 @@
           if (vis && mobGrid[idx]) {
             var mob = mobGrid[idx];
             var def = RL.MONSTERS[mob.type];
-            cell = mob.elite ? { ch: def.ch, cls: "c-elite" } : { ch: def.ch, cls: "c-mob-" + def.hue };
+            // aggroed foes flare bright red; elites stay pink; calm foes use hue
+            if (mob.elite) cell = { ch: def.ch, cls: "c-elite" };
+            else if (mob.aggro) cell = { ch: def.ch, cls: "c-mob-aggro" };
+            else cell = { ch: def.ch, cls: "c-mob-" + def.hue };
           } else if (vis && npcGrid[idx]) {
             cell = NPC_GLYPH[npcGrid[idx].kind];
           } else if (itemGrid[idx]) {
@@ -268,7 +304,7 @@
   };
 
   UI.renderLog = function (state) {
-    var CW = TOTAL_W - 4;
+    var CW = totalW - 4;
     var msgs = state.msgs.slice(-CFG.LOG_SHOW);
     var content = [];
     if (msgs.length === 0) content.push({ t: "", c: "c-text" });
@@ -283,7 +319,7 @@
     var cls = RL.CLASSES[p.cls];
     var lines = [];
     if (p.points > 0) {
-      lines.push(span(esc(pad(">>> STAT POINTS READY - press T to train <<<", TOTAL_W)), "c-points"));
+      lines.push(span(esc(pad(">>> STAT POINTS READY - press T to train <<<", totalW)), "c-points"));
     }
     var spells = "";
     if (cls.spells.length > 0) {
@@ -292,7 +328,7 @@
     }
     var help = " [WASD/arrows/hjkl] move+attack  [.] wait" + spells +
       "  bump NPCs to trade  [i] inventory  [t] train  [S] save  [L] load  [?] help ";
-    lines.push(span(esc(pad(help, TOTAL_W)), "c-help"));
+    lines.push(span(esc(pad(help, totalW)), "c-help"));
     el.helpbar.innerHTML = lines.join("\n");
   };
 
@@ -443,13 +479,20 @@
         { t: "", c: "c-text" },
         { t: "SYMBOLS", c: "c-title2" },
         { t: "@ you    $ gold    ! potion    ? scroll    ) weapon", c: "c-text" },
-        { t: "[ armor    * amulet", c: "c-text" },
+        { t: "[ armor    * amulet    + door", c: "c-text" },
+        { t: "Houses ring every town: tavern, shop, smithy, tower,", c: "c-text" },
+        { t: "and cottages. Walk in through the + door; shopkeepers", c: "c-text" },
+        { t: "keep their trades inside.", c: "c-text" },
         { t: "M merchant    B blacksmith    W wizard    I innkeeper", c: "c-text" },
         { t: "v villager    r rat    b bat    k kobold    g goblin", c: "c-text" },
         { t: "c cultist    w warg    o orc    s skeleton    z zombie", c: "c-text" },
         { t: "S serpent    G ghoul    O ogre    n necromancer", c: "c-text" },
         { t: "T troll    D drake    V vampire    X Bonelord", c: "c-text" },
         { t: "K Voidmaw    & Tomb Guardian    (bright = elite)", c: "c-text" },
+        { t: "", c: "c-text" },
+        { t: "FOES & FRIENDS", c: "c-title2" },
+        { t: "Foes carry a red aura, friends a green one, you gold.", c: "c-text" },
+        { t: "A monster that notices you flares bright red.", c: "c-text" },
         { t: "", c: "c-text" },
         { t: "Same seed, same world. S saves (autosaves every 30 turns).", c: "c-text" },
         { t: "", c: "c-text" },

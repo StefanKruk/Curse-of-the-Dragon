@@ -97,7 +97,7 @@
     for (var k = 1; k < CFG.TOWNS; k++) {
       var best = null, bestScore = -1;
       for (var s = 0; s < 500; s++) {
-        var px = rng.range(15, W - 16), py = rng.range(15, H - 16);
+        var px = rng.range(24, W - 25), py = rng.range(22, H - 23);
         if (!isLand(biome[idx(px, py)])) continue;
         var minD = 1e9;
         for (var q = 0; q < towns.length; q++) {
@@ -123,7 +123,7 @@
         }
       }
     }
-    for (var ti = 0; ti < towns.length; ti++) clearPlaza(towns[ti].x, towns[ti].y, 6, 8);
+    for (var ti = 0; ti < towns.length; ti++) clearPlaza(towns[ti].x, towns[ti].y, CFG.TOWN_PLAZA, 8);
 
     // roads: connect towns in a chain, then to the shrine site.
     // Monotone single-step staircase: guarantees a 4-connected carved path.
@@ -157,7 +157,7 @@
       if (!isLand(biome[idx(ax, ay)])) continue;
       var tooClose = false;
       for (var tq = 0; tq < towns.length; tq++) {
-        if (cheb(ax, ay, towns[tq].x, towns[tq].y) <= 12) { tooClose = true; break; }
+        if (cheb(ax, ay, towns[tq].x, towns[tq].y) <= CFG.TOWN_SAFE + 4) { tooClose = true; break; }
       }
       if (tooClose) continue;
       var d0 = Math.max(Math.abs(ax - towns[0].x), Math.abs(ay - towns[0].y));
@@ -167,7 +167,158 @@
     clearPlaza(shrine.x, shrine.y, 4, 9);
     carveRoad(towns[0].x, towns[0].y, shrine.x, shrine.y);
 
-    return { pass: pass, biome: biome, towns: towns, shrine: shrine };
+    // ------------------------------------------------------------ buildings
+    // Houses ring each plaza: walls, a door facing the square, and a road
+    // stub linking the door back to the plaza. Required kinds come first.
+    var buildings = [];
+    var HOUSE_NAMES = ["cottage", "house", "longhouse", "crook shed"];
+    var REQUIRED_KINDS = ["shop", "smithy", "tower", "tavern"];
+    var SLOTS = [
+      [-15, -14], [0, -16], [15, -14], [16, 0], [15, 14], [0, 16], [-15, 14], [-16, 0],
+    ];
+    for (var bt2 = 0; bt2 < towns.length; bt2++) {
+      var ct = towns[bt2];
+      var placed = 0;
+      for (var sl = 0; sl < SLOTS.length; sl++) {
+        var scx = ct.x + SLOTS[sl][0] + rng.range(-1, 1);
+        var scy = ct.y + SLOTS[sl][1] + rng.range(-1, 1);
+        var w = rng.range(5, 6), h = rng.range(4, 5);
+        var x0 = scx - (w >> 1), y0 = scy - (h >> 1);
+        var x1 = x0 + w - 1, y1 = y0 + h - 1;
+        if (x0 < 2 || y0 < 2 || x1 > W - 3 || y1 > H - 3) continue;
+        // keep clear of the plaza
+        var rdx = Math.max(x0 - ct.x, ct.x - x1, 0);
+        var rdy = Math.max(y0 - ct.y, ct.y - y1, 0);
+        if (Math.max(rdx, rdy) < CFG.TOWN_PLAZA + 1) continue;
+        // keep clear of roads
+        var blocked = false;
+        for (var ry2 = y0 - 1; ry2 <= y1 + 1 && !blocked; ry2++) {
+          for (var rx2 = x0 - 1; rx2 <= x1 + 1; rx2++) {
+            if (!inBounds(rx2, ry2)) continue;
+            if (biome[idx(rx2, ry2)] === 8) { blocked = true; break; }
+          }
+        }
+        if (blocked) continue;
+        // keep clear of other buildings in this town
+        var overlaps = false;
+        for (var bi = 0; bi < buildings.length; bi++) {
+          var ob = buildings[bi];
+          if (ob.town === bt2 && x0 - 2 <= ob.x1 && ob.x0 - 2 <= x1 && y0 - 2 <= ob.y1 && ob.y0 - 2 <= y1) {
+            overlaps = true; break;
+          }
+        }
+        if (overlaps) continue;
+
+        var kind = placed < REQUIRED_KINDS.length ? REQUIRED_KINDS[placed] : "house";
+        var bname;
+        if (kind === "shop") bname = "shop";
+        else if (kind === "smithy") bname = "smithy";
+        else if (kind === "tower") bname = "wizard's tower";
+        else if (kind === "tavern") bname = "tavern";
+        else bname = HOUSE_NAMES[rng.int(HOUSE_NAMES.length)];
+
+        for (var byy = y0; byy <= y1; byy++) {
+          for (var bxx = x0; bxx <= x1; bxx++) {
+            var per = (bxx === x0 || bxx === x1 || byy === y0 || byy === y1);
+            biome[idx(bxx, byy)] = per ? 10 : 11;
+            pass[idx(bxx, byy)] = per ? 0 : 1;
+          }
+        }
+        // door on the face pointing at the square
+        var doorX, doorY;
+        if (Math.abs(scx - ct.x) >= Math.abs(scy - ct.y)) {
+          doorX = scx < ct.x ? x1 : x0;
+          doorY = (y0 + y1) >> 1;
+        } else {
+          doorY = scy < ct.y ? y1 : y0;
+          doorX = (x0 + x1) >> 1;
+        }
+        biome[idx(doorX, doorY)] = 12;
+        pass[idx(doorX, doorY)] = 1;
+
+        buildings.push({
+          town: bt2, kind: kind, name: bname,
+          x0: x0, y0: y0, x1: x1, y1: y1,
+          doorX: doorX, doorY: doorY,
+          ix: (x0 + x1) >> 1, iy: (y0 + y1) >> 1,
+        });
+        placed++;
+      }
+    }
+
+    // pass 2: link every door to its plaza with a road stub, snaking around
+    // house tiles so no wall or door is ever buried. The stub is always
+    // orthogonally connected: sidesteps originate from the last carved tile.
+    for (var sp2 = 0; sp2 < buildings.length; sp2++) {
+      var sb = buildings[sp2];
+      var sct = towns[sb.town];
+      var scx2 = (sb.x0 + sb.x1) >> 1, scy2 = (sb.y0 + sb.y1) >> 1;
+      var sdx = 0, sdy = 0;
+      if (Math.abs(scx2 - sct.x) >= Math.abs(scy2 - sct.y)) sdx = sct.x > sb.doorX ? 1 : -1;
+      else sdy = sct.y > sb.doorY ? 1 : -1;
+      var lx = sb.doorX, ly = sb.doorY; // last carved anchor (the door)
+      var gx = sb.doorX + sdx, gy = sb.doorY + sdy;
+      var dbgFirst = inBounds(gx, gy) ? biome[idx(gx, gy)] : -1;
+      for (var g2 = 0; g2 < 160; g2++) {
+        if (!inBounds(gx, gy)) break;
+        if (biome[idx(gx, gy)] === 10 || biome[idx(gx, gy)] === 11 || biome[idx(gx, gy)] === 12) {
+          // blocked by a house: sidestep perpendicular from the last anchor
+          var onX = sdx !== 0;
+          var d2 = onX ? (sct.y > ly ? 1 : -1) : (sct.x > lx ? 1 : -1);
+          var px = onX ? lx : lx + d2;
+          var py = onX ? ly + d2 : ly;
+          if (!inBounds(px, py)) break;
+          var pb = biome[idx(px, py)];
+          if (pb === 10 || pb === 11 || pb === 12) break;
+          gx = px; gy = py;
+        }
+        biome[idx(gx, gy)] = 8;
+        pass[idx(gx, gy)] = 1;
+        lx = gx; ly = gy;
+        if (cheb(gx, gy, sct.x, sct.y) <= CFG.TOWN_PLAZA - 1) break;
+        var adx = Math.abs(sct.x - gx), ady = Math.abs(sct.y - gy);
+        if (adx >= ady && adx > 0) gx += sct.x > gx ? 1 : -1;
+        else if (ady > 0) gy += sct.y > gy ? 1 : -1;
+        else break;
+      }
+      if (typeof process !== "undefined" && process.env.RL_DEBUG) {
+        console.log("STUB", sb.name, "town", sb.town, "door", sb.doorX, sb.doorY,
+          "sdx", sdx, "sdy", sdy, "firstTile", dbgFirst, "end", lx, ly,
+          "endCheb", cheb(lx, ly, sct.x, sct.y));
+      }
+    }
+
+    // safety net: guarantee every door connects to its plaza; if a stub ever
+    // got buried, carve a repair road straight to the square
+    for (var rp = 0; rp < buildings.length; rp++) {
+      var bb = buildings[rp];
+      var ct2 = towns[bb.town];
+      var seenD = {};
+      var q = [[bb.doorX, bb.doorY]];
+      seenD[bb.doorX + "," + bb.doorY] = 1;
+      var head = 0, reached = false;
+      var DX = [1, -1, 0, 0], DY = [0, 0, 1, -1];
+      while (head < q.length && head < 6000) {
+        var cur = q[head++];
+        if (cur[0] === ct2.x && cur[1] === ct2.y) { reached = true; break; }
+        for (var d4 = 0; d4 < 4; d4++) {
+          var nx2 = cur[0] + DX[d4], ny2 = cur[1] + DY[d4];
+          if (!inBounds(nx2, ny2)) continue;
+          var key = nx2 + "," + ny2;
+          if (seenD[key] || !pass[idx(nx2, ny2)]) continue;
+          seenD[key] = 1;
+          q.push([nx2, ny2]);
+        }
+      }
+      if (!reached) {
+        if (typeof process !== "undefined" && process.env.RL_DEBUG) {
+          console.log("REPAIR fired:", bb.name, "town", bb.town, "door", bb.doorX, bb.doorY, "explored", head);
+        }
+        carveRoad(bb.doorX, bb.doorY, ct2.x, ct2.y);
+      }
+    }
+
+    return { pass: pass, biome: biome, towns: towns, shrine: shrine, buildings: buildings };
   };
 
   // ------------------------------------------------------------ helpers

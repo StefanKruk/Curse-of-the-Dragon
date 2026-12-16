@@ -22,13 +22,22 @@ log, shop menus, even the death skull and victory star are ASCII.
 - **Seeded open world** — fBm value-noise biomes, three towns, road network
   and a shrine, all generated deterministically from a seed string.
   Same seed, same world: share seeds or replay your own.
+- **Real towns** — plazas ringed by actual houses: a shop, smithy, wizard's
+  tower, tavern and cottages, with walls, `+` doors and road stubs.
+  Shopkeepers keep their trades inside their buildings; villagers wander the
+  square. Towns are sanctuaries: monsters will not follow you in.
 - **Danger rings** — the world is divided into rings by distance from your
   home town. The further you roam, the stronger the monsters, the better the
   loot, the darker the nights.
+- **Readable friends & foes** — foes carry a red aura, friends a green one,
+  you a gold glow; a monster that has noticed you flares bright red. Elites
+  pulse pink, bosses pulse red.
+- **Scales to your screen** — the viewport is measured from the character grid
+  and the window size, so a 1920×1080 browser gets a ~131×31 tile map instead
+  of a small fixed card.
 - **NPCs & trade** — bump a merchant, blacksmith or wizard to open their shop
   (buy with number keys, `v` toggles the sell view). The innkeeper sells you
-  a full heal for gold. Villagers make small talk. Towns are sanctuaries:
-  monsters will not follow you in.
+  a full heal for gold. Villagers make small talk.
 - **Save & continue** — one-click save to `localStorage` (plus autosaves every
   30 turns and on page close). Continue your run from the title screen later.
   Permadeath: dying deletes the save.

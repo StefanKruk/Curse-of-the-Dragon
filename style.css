@@ -191,21 +191,39 @@ pre {
 .c-road       { color: #c2b280; }
 .c-shrine     { color: #b58cd6; }
 
-/* NPCs */
+/* NPCs — friendly green aura separates them from foes */
 .c-npc-merchant { color: #ffd166; font-weight: bold; }
-.c-npc-smith    { color: #ff9e64; font-weight: bold; }
-.c-npc-wizard   { color: #c678dd; font-weight: bold; }
-.c-npc-inn      { color: #98c379; font-weight: bold; }
-.c-npc-villager { color: #c8d3f5; }
+.c-npc-smith    { color: #ff8c5a; font-weight: bold; }
+.c-npc-wizard   { color: #74a9ff; font-weight: bold; }
+.c-npc-inn      { color: #8ee08e; font-weight: bold; }
+.c-npc-villager { color: #dfe6ff; }
+.c-npc-merchant, .c-npc-smith, .c-npc-wizard, .c-npc-inn, .c-npc-villager {
+  background: rgba(90, 220, 140, 0.13);
+}
 
-/* player & monsters */
-.c-player    { color: var(--gold); font-weight: bold; }
-.c-mob-beast     { color: #d19a66; }
-.c-mob-humanoid  { color: #e06c75; }
-.c-mob-undead    { color: #98c379; }
-.c-mob-caster    { color: #c678dd; }
-.c-mob-boss      { color: #ff4d6d; font-weight: bold; animation: pulse 1.2s infinite; }
+/* player & monsters — foes carry a red aura, you a gold one */
+.c-player    { color: var(--gold); font-weight: bold; background: rgba(255, 209, 102, 0.16); text-shadow: 0 0 8px rgba(255, 209, 102, 0.55); }
+.c-mob-beast     { color: #e08a4e; }
+.c-mob-humanoid  { color: #ff6b6b; }
+.c-mob-undead    { color: #9ede63; }
+.c-mob-caster    { color: #cf7bff; }
+.c-mob-boss      { color: #ff2d55; font-weight: bold; animation: pulse 1.2s infinite; }
 .c-elite         { color: #ff79c6; font-weight: bold; animation: pulse 1.6s infinite; }
+.c-mob-beast, .c-mob-humanoid, .c-mob-undead, .c-mob-caster, .c-mob-boss, .c-elite {
+  background: rgba(255, 64, 64, 0.13);
+}
+/* a monster that has noticed you flares: unmissable */
+.c-mob-aggro {
+  color: #ff4040;
+  font-weight: bold;
+  background: rgba(255, 30, 30, 0.30);
+  text-shadow: 0 0 6px rgba(255, 0, 0, 0.6);
+}
+
+/* house structures */
+.c-house-wall  { color: #b0764a; }
+.c-house-floor { color: #6e4b2e; }
+.c-door        { color: #e8c37e; }
 
 /* items */
 .c-gold-item { color: #e5c07b; }

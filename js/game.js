@@ -55,6 +55,7 @@
         visible: new Uint8Array(CFG.MAP_W * CFG.MAP_H),
         towns: gen.towns,
         shrine: gen.shrine,
+        buildings: gen.buildings,
       },
       monsters: [],
       items: [],
@@ -83,7 +84,7 @@
   Game.inTown = function (state, x, y) {
     var towns = state.map.towns;
     for (var i = 0; i < towns.length; i++) {
-      if (cheb(x, y, towns[i].x, towns[i].y) <= 7) return towns[i];
+      if (cheb(x, y, towns[i].x, towns[i].y) <= CFG.TOWN_SAFE) return towns[i];
     }
     return null;
   };
@@ -125,6 +126,8 @@
         }
         if (near) continue;
       }
+      // the shrine precinct belongs to the guardian and the amulet
+      if (state.map.shrine && cheb(x, y, state.map.shrine.x, state.map.shrine.y) <= 6) continue;
       if (occupied(state, x, y)) continue;
       return { x: x, y: y };
     }
@@ -172,25 +175,42 @@
 
     // ---- NPCs & shops per town ----
     var shopKinds = ["merchant", "smith", "wizard", "inn"];
+    var npcBuildingKind = { merchant: "shop", smith: "smithy", wizard: "tower", inn: "tavern" };
+    var offsets = [[-3, -3], [3, -3], [-3, 3], [3, 3]];
     for (var ti = 0; ti < state.map.towns.length; ti++) {
       var town = state.map.towns[ti];
       var tier = Game.ringAt(state, town.x, town.y);
-      var offsets = [[-3, -3], [3, -3], [-3, 3], [3, 3]];
       for (var si = 0; si < shopKinds.length; si++) {
         var kind = shopKinds[si];
-        var nx = town.x + offsets[si][0], ny = town.y + offsets[si][1];
+        // shopkeepers stand inside their building when one exists
+        var bld = null;
+        for (var b = 0; b < state.map.buildings.length; b++) {
+          var cand = state.map.buildings[b];
+          if (cand.town === ti && cand.kind === npcBuildingKind[kind]) { bld = cand; break; }
+        }
+        var nx = bld ? bld.ix : town.x + offsets[si][0];
+        var ny = bld ? bld.iy : town.y + offsets[si][1];
         if (!World.passAt(state.map, nx, ny)) { nx = town.x; ny = town.y + si - 1; }
         state.npcs.push({
           id: state.nextId++, kind: kind, town: ti, x: nx, y: ny,
           name: { merchant: "merchant", smith: "blacksmith", wizard: "wizard", inn: "innkeeper", villager: "villager" }[kind],
         });
       }
-      for (var vi = 0; vi < 4; vi++) {
-        var vx = town.x + rng.range(-6, 6), vy = town.y + rng.range(-6, 6);
-        if (!World.passAt(state.map, vx, vy) || occupied(state, vx, vy)) { vx = town.x; vy = town.y; }
-        state.npcs.push({
-          id: state.nextId++, kind: "villager", town: ti, x: vx, y: vy, name: "villager",
-        });
+      // villagers: deterministic expanding-ring scan for free plaza tiles
+      var placedV = 0;
+      for (var ring = 0; ring <= 8 && placedV < 6; ring++) {
+        for (var ox = -ring; ox <= ring && placedV < 6; ox++) {
+          for (var oy = -ring; oy <= ring && placedV < 6; oy++) {
+            if (Math.max(Math.abs(ox), Math.abs(oy)) !== ring) continue;
+            var vx = town.x + ox, vy = town.y + oy;
+            if (!World.passAt(state.map, vx, vy)) continue;
+            if (occupied(state, vx, vy)) continue;
+            state.npcs.push({
+              id: state.nextId++, kind: "villager", town: ti, x: vx, y: vy, name: "villager",
+            });
+            placedV++;
+          }
+        }
       }
       // shops
       var townTier = clamp(tier + 1, 0, 4);
@@ -203,7 +223,7 @@
     var typesCache = [];
     for (var t = 0; t <= CFG.RING_MAX; t++) typesCache[t] = eligibleTypes(t);
     for (i = 0; i < CFG.MONSTERS; i++) {
-      var pos = randomWildTile(state, rng, 10);
+      var pos = randomWildTile(state, rng, CFG.TOWN_SAFE + 1);
       if (!pos) continue;
       var tier2 = Game.ringAt(state, pos.x, pos.y);
       var pool = typesCache[tier2];
@@ -219,13 +239,13 @@
     for (i = 0; i < bossSpots.length; i++) {
       var bpos = null;
       for (var bt = 0; bt < 800 && !bpos; bt++) {
-        var bp = randomWildTile(state, rng, 14);
+        var bp = randomWildTile(state, rng, CFG.TOWN_SAFE + 2);
         if (!bp) break;
         if (Game.ringAt(state, bp.x, bp.y) === bossSpots[i].ring) bpos = bp;
       }
       if (!bpos) { // fallback: any spot at least one ring short of target
         for (var bt2 = 0; bt2 < 800 && !bpos; bt2++) {
-          var bp2 = randomWildTile(state, rng, 14);
+          var bp2 = randomWildTile(state, rng, CFG.TOWN_SAFE + 2);
           if (!bp2) break;
           if (Game.ringAt(state, bp2.x, bp2.y) >= bossSpots[i].ring - 1) bpos = bp2;
         }
@@ -257,7 +277,7 @@
 
     // ---- scattered loot, weighted by ring ----
     for (i = 0; i < CFG.LOOT; i++) {
-      var lpos = randomWildTile(state, rng, 4);
+      var lpos = randomWildTile(state, rng, CFG.TOWN_SAFE);
       if (!lpos) continue;
       var ring = Game.ringAt(state, lpos.x, lpos.y);
       var roll = rng.next();
@@ -448,6 +468,7 @@
   };
 
   function monsterAt(state, x, y) {
+    if (state._occ) return state._occ[x + "," + y] || null;
     for (var i = 0; i < state.monsters.length; i++) {
       var m = state.monsters[i];
       if (m.hp > 0 && m.x === x && m.y === y) return m;
@@ -455,6 +476,18 @@
     return null;
   }
   Game.monsterAt = monsterAt;
+
+  /* Occupancy hash of live monsters, rebuilt at the start of each monster
+     phase and kept fresh as monsters move or die. Turns monster-turn costs
+     from O(n^2) linear scans into O(n) hash lookups. */
+  function rebuildOcc(state) {
+    var occ = {};
+    for (var i = 0; i < state.monsters.length; i++) {
+      var m = state.monsters[i];
+      if (m.hp > 0) occ[m.x + "," + m.y] = m;
+    }
+    state._occ = occ;
+  }
 
   function npcAt(state, x, y) {
     for (var i = 0; i < state.npcs.length; i++) {
@@ -464,9 +497,20 @@
   }
   Game.npcAt = npcAt;
 
+  function buildingAt(state, x, y) {
+    var bs = state.map.buildings || [];
+    for (var i = 0; i < bs.length; i++) {
+      var b = bs[i];
+      if (x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1) return b;
+    }
+    return null;
+  }
+  Game.buildingAt = buildingAt;
+
   function removeMonster(state, mob) {
     var i = state.monsters.indexOf(mob);
     if (i !== -1) state.monsters.splice(i, 1);
+    if (state._occ) delete state._occ[mob.x + "," + mob.y];
   }
 
   function killMonster(state, mob, lead) {
@@ -775,10 +819,14 @@
       var cost = cheb(nx, ny, tx, ty);
       if (cost < bestCost) { bestCost = cost; bestDir = DIRS8[i]; }
     }
-    if (bestDir) { m.x += bestDir[0]; m.y += bestDir[1]; }
+    if (bestDir) {
+      if (state._occ) delete state._occ[m.x + "," + m.y];
+      m.x += bestDir[0]; m.y += bestDir[1];
+      if (state._occ) state._occ[m.x + "," + m.y] = m;
+    }
   }
 
-  function wander(state, m, homeTown, homeR, allowTown) {
+  function wander(state, m, homeTown, homeR, allowTown, trackOcc) {
     var dir = DIRS8[state.rng.int(8)];
     var nx = m.x + dir[0], ny = m.y + dir[1];
     if (!World.passAt(state.map, nx, ny)) return;
@@ -790,7 +838,11 @@
       var t = state.map.towns[homeTown];
       if (cheb(nx, ny, t.x, t.y) > homeR) return;
     }
+    if (trackOcc && state._occ) {
+      if (state._occ[m.x + "," + m.y] === m) delete state._occ[m.x + "," + m.y];
+    }
     m.x = nx; m.y = ny;
+    if (trackOcc && state._occ) state._occ[m.x + "," + m.y] = m;
   }
 
   function npcTurns(state) {
@@ -798,13 +850,14 @@
       var n = state.npcs[i];
       if (n.kind !== "villager") continue;
       if (!state.rng.chance(0.3)) continue;
-      wander(state, n, n.town, 6, true);
+      wander(state, n, n.town, 8, true, false);
     }
   }
 
   function monsterTurns(state) {
     var p = state.player;
     var playerSafe = !!Game.inTown(state, p.x, p.y);
+    rebuildOcc(state);
     for (var i = 0; i < state.monsters.length; i++) {
       var m = state.monsters[i];
       if (m.hp <= 0) continue;
@@ -816,7 +869,7 @@
       if (sees) m.aggro = true;
 
       if (!m.aggro) {
-        if (state.rng.chance(0.25)) wander(state, m, -1, 0, false);
+        if (state.rng.chance(0.25)) wander(state, m, -1, 0, false, true);
         continue;
       }
       if (playerSafe) { m.aggro = false; continue; }
@@ -865,6 +918,16 @@
     var nowTown = Game.inTown(state, nx, ny);
     if (nowTown && nowTown !== wasTown) {
       Game.log(state, "You enter " + nowTown.name + ".", "npc");
+    }
+    if (World.biomeAt(state.map, nx, ny) === 11) {
+      var bld = buildingAt(state, nx, ny);
+      var tag = bld ? bld.town + ":" + bld.name : "interior";
+      if (state._lastBuilding !== tag) {
+        state._lastBuilding = tag;
+        if (bld) Game.log(state, "You step into the " + bld.name + ".", "npc");
+      }
+    } else {
+      state._lastBuilding = null;
     }
     pickupAt(state, nx, ny);
     return true;

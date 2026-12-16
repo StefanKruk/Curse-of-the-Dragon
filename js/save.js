@@ -108,6 +108,7 @@
           visible: new Uint8Array(CFG.MAP_W * CFG.MAP_H),
           towns: gen.towns,
           shrine: gen.shrine,
+          buildings: gen.buildings,
         },
         monsters: data.monsters || [],
         items: data.items || [],

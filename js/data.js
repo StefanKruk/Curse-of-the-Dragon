@@ -15,6 +15,8 @@
     LOG_MAX: 200,
     LOG_SHOW: 6,
     TOWNS: 3,
+    TOWN_PLAZA: 9,       // plaza radius (chebyshev)
+    TOWN_SAFE: 20,       // sanctuary radius: monsters stay out
     MONSTERS: 150,
     LOOT: 75,
   };
@@ -32,6 +34,9 @@
     { id: 7, name: "Mire of Sighs", glyph: "=", cls: "c-swamp", solid: false },
     { id: 8, name: "Road", glyph: ".", cls: "c-road", solid: false },
     { id: 9, name: "Shrine", glyph: ".", cls: "c-shrine", solid: false },
+    { id: 10, name: "House Wall", glyph: "#", cls: "c-house-wall", solid: true },
+    { id: 11, name: "Interior", glyph: ".", cls: "c-house-floor", solid: false },
+    { id: 12, name: "Door", glyph: "+", cls: "c-door", solid: false },
   ];
   // second grass tint for variety
   RL.GRASS_ALT = { glyph: "'", cls: "c-grass-alt" };

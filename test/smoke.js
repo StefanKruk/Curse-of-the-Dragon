@@ -85,7 +85,7 @@ section("New game");
   check("hp == maxHp at start", st.player.hp === d.maxHp);
   check("starting gold", st.player.gold === 30);
   check("towns spawned", st.map.towns.length === RL.CFG.TOWNS);
-  check("npcs spawned", st.npcs.length === RL.CFG.TOWNS * 8, String(st.npcs.length));
+  check("npcs spawned", st.npcs.length === RL.CFG.TOWNS * 10, String(st.npcs.length));
   check("shops per town", st.shops.length === RL.CFG.TOWNS * 3);
   check("shops have stock", st.shops.every(s => s.stock.length > 0));
   check("monsters spawned", st.monsters.length > 100, String(st.monsters.length));
@@ -100,6 +100,47 @@ section("New game");
   let noMonstersInTowns = true;
   for (const m of st.monsters) if (RL.Game.inTown(st, m.x, m.y)) noMonstersInTowns = false;
   check("no monsters spawn inside towns", noMonstersInTowns);
+}
+
+// ---------------------------------------------------------------- towns & buildings
+section("Towns & buildings");
+{
+  const st = RL.Game.newGame("towns-test", "cleric");
+  let allHaveKinds = true, minB = 99;
+  for (let t = 0; t < st.map.towns.length; t++) {
+    const bs = st.map.buildings.filter(b => b.town === t);
+    minB = Math.min(minB, bs.length);
+    for (const k of ["shop", "smithy", "tower", "tavern"]) {
+      if (!bs.some(b => b.kind === k)) allHaveKinds = false;
+    }
+  }
+  check("every town has the four trade buildings", allHaveKinds);
+  check("towns have >= 4 buildings", minB >= 4, "min=" + minB);
+
+  let inside = true;
+  for (const n of st.npcs) {
+    if (n.kind === "villager") continue;
+    const kind = { merchant: "shop", smith: "smithy", wizard: "tower", inn: "tavern" }[n.kind];
+    const b = st.map.buildings.find(b2 => b2.town === n.town && b2.kind === kind);
+    if (!b || n.x < b.x0 || n.x > b.x1 || n.y < b.y0 || n.y > b.y1) inside = false;
+  }
+  check("shopkeepers stand inside their buildings", inside);
+
+  let doorsOk = true, wallsOk = true;
+  for (const b of st.map.buildings) {
+    if (World.biomeAt(st.map, b.doorX, b.doorY) !== 12) doorsOk = false;
+    if (World.passAt(st.map, b.doorX, b.doorY) !== 1) doorsOk = false;
+    if (World.passAt(st.map, b.x0, b.y0) !== 0) wallsOk = false;
+    if (World.passAt(st.map, b.ix, b.iy) !== 1) wallsOk = false;
+  }
+  check("doors are passable", doorsOk);
+  check("walls solid, interiors open", wallsOk);
+
+  const dist = World.bfsDist(st.map, st.map.towns[0].x, st.map.towns[0].y);
+  let allReach = true;
+  for (const n of st.npcs) if (dist[World.idx(n.x, n.y)] < 0) allReach = false;
+  for (const t of st.map.towns) if (dist[World.idx(t.x, t.y)] < 0) allReach = false;
+  check("all npcs + towns reachable from spawn", allReach);
 }
 
 // ---------------------------------------------------------------- leveling

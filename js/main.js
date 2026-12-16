@@ -530,6 +530,11 @@
       if (key === "Escape" || key === "?" || key === "/" || key === "Enter") RL.UI.hideOverlay();
       return;
     }
+    if (name === "journal") {
+      // Esc or the o hotkey that opened it closes the map again
+      if (key === "Escape" || key === "o" || key === "O") { RL.UI.hideOverlay(); return; }
+      return;
+    }
     if (name === "menu") {
       if (key === "Escape") { RL.UI.hideOverlay(); return; }
       // audio toggles work from the menu too, matching the M/X hotkeys

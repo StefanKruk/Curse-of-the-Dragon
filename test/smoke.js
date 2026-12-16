@@ -779,6 +779,8 @@ section("i18n coverage for gear & materials");
     "log.noslam", "log.notready", "lead.slam", "lead.backstab",
     "log.mustion", "log.musicoff", "bar.musicoff", "help.cmusic",
     "shop.moreitems",
+    "menu.title", "menu.save", "menu.load", "menu.sound", "menu.music",
+    "menu.on", "menu.off", "menu.hint", "help.cmenu",
   ];
   const saved = RL.lang;
   const missing = [];

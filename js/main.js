@@ -369,6 +369,7 @@
       return;
     }
     if (key === "?" || key === "/") { e.preventDefault(); RL.UI.showOverlay("help"); return; }
+    if (key === "Escape") { e.preventDefault(); RL.UI.showOverlay("menu"); return; }
   }
 
   function handleOverlayKey(name, key) {
@@ -439,6 +440,27 @@
     }
     if (name === "help") {
       if (key === "Escape" || key === "?" || key === "/" || key === "Enter") RL.UI.hideOverlay();
+      return;
+    }
+    if (name === "menu") {
+      if (key === "Escape") { RL.UI.hideOverlay(); return; }
+      if (key === "1") {
+        doManualSave(); // logs + re-renders, menu stays open
+        return;
+      }
+      if (key === "2") {
+        var mInfo = RL.Save.info();
+        if (!mInfo || mInfo.incompatible) {
+          RL.UI.hideOverlay();
+          RL.Game.log(state, t(mInfo && mInfo.incompatible ? "title.badsave" : "title.nosave"), "dim");
+          RL.UI.renderAll(state);
+        } else {
+          RL.UI.showOverlay("confirm-load", { info: mInfo });
+        }
+        return;
+      }
+      if (key === "3") { RL.Sound.toggle(); RL.UI.renderOverlay(); return; }
+      if (key === "4") { RL.Music.toggle(); RL.UI.renderOverlay(); return; }
       return;
     }
     if (name === "confirm-load") {

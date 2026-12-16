@@ -491,8 +491,9 @@
     var o = UI.overlay;
     if (!o) return;
     var state = UI.state;
-    // the upgrade workbench carries stat deltas + costs on one line: wider box
-    var CW = (o.name === "shop" && o.data.mode === "upgrade") ? 70 : 58;
+    // the menu and the upgrade workbench carry long info lines: wider box
+    var wideBox = o.name === "menu" || (o.name === "shop" && o.data.mode === "upgrade");
+    var CW = wideBox ? 70 : 58;
     var lines;
 
     if (o.name === "inventory") {
@@ -705,6 +706,7 @@
         { t: t("help.cgear"), c: "c-text" },
         { t: t("help.csound"), c: "c-text" },
         { t: t("help.cmusic"), c: "c-text" },
+        { t: t("help.cmenu"), c: "c-text" },
         { t: "", c: "c-text" },
         { t: t("help.world"), c: "c-title2" },
         { t: t("help.w1"), c: "c-text" },
@@ -741,6 +743,37 @@
         { t: t("help.close"), c: "c-dim" },
       ];
       lines = boxLines(t("help.title"), H, CW, "c-border");
+    }
+
+    else if (o.name === "menu") {
+      var M = [];
+      M.push({ t: " 1. " + t("menu.save"), c: "c-equip" });
+      var mInfo = RL.Save.info();
+      if (mInfo && !mInfo.incompatible) {
+        M.push({
+          t: " 2. " + t("menu.load") + "  [" +
+            t("load.save", {
+              cls: t(RL.CLASSES[mInfo.cls].name), lv: mInfo.level,
+              region: mInfo.region, turn: mInfo.turn,
+            }) + "]",
+          c: "c-equip",
+        });
+      } else {
+        M.push({ t: " 2. " + t("menu.load") + "  [" + t("title.nosave") + "]", c: "c-dim" });
+      }
+      var mSoundOff = RL.Sound.muted();
+      M.push({
+        t: " 3. " + t("menu.sound") + ": " + (mSoundOff ? t("menu.off") : t("menu.on")),
+        c: mSoundOff ? "c-dim" : "c-gold",
+      });
+      var mMusicOn = RL.Music.enabled();
+      M.push({
+        t: " 4. " + t("menu.music") + ": " + (mMusicOn ? t("menu.on") : t("menu.off")),
+        c: mMusicOn ? "c-gold" : "c-dim",
+      });
+      M.push({ t: "", c: "c-text" });
+      M.push({ t: t("menu.hint"), c: "c-dim" });
+      lines = boxLines(t("menu.title"), M, CW, "c-border");
     }
 
     else if (o.name === "confirm-load") {

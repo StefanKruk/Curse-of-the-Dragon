@@ -103,6 +103,7 @@ so it also runs straight from the filesystem.
 | `S` / `L` | Save / load |
 | `M` | Sound effects on/off |
 | `X` | Music on/off |
+| `Esc` | Menu — save, load, sound & music |
 | `?` | Help |
 | `L` (title) | Cycle language |
 

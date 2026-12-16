@@ -48,7 +48,7 @@
   Music.scenes = function () { return Object.keys(TRACKS); };
 
   // ---------------- sequencer ----------------
-  var ctx = null, master = null, timer = null;
+  var ctx = null, master = null, bus = null, timer = null;
   var scene = null, nextBarTime = 0, barIndex = 0;
 
   function ensure() {
@@ -61,6 +61,29 @@
     return ctx;
   }
 
+  /* Each scene sounds through its own bus. Switching scenes (or turning
+     music off) fades the old bus out, so bars already scheduled from the
+     previous track - especially the long title pad - cannot overlap the
+     incoming one. */
+  function fadeBus() {
+    if (!bus || !ctx) return;
+    var old = bus;
+    bus = null;
+    var t = ctx.currentTime;
+    try {
+      old.gain.cancelScheduledValues(t);
+      old.gain.setValueAtTime(Math.max(0.0001, old.gain.value), t);
+      old.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+    } catch (e) { /* ignore */ }
+  }
+
+  function newBus() {
+    fadeBus();
+    bus = ctx.createGain();
+    bus.gain.value = 1;
+    bus.connect(master);
+  }
+
   /* One soft sustained tone at an absolute time. */
   function note(f, t0, dur, type, vol) {
     var o = ctx.createOscillator();
@@ -70,7 +93,7 @@
     g.gain.setValueAtTime(0.0001, t0);
     g.gain.exponentialRampToValueAtTime(vol, t0 + Math.min(0.08, dur * 0.3));
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    o.connect(g); g.connect(master);
+    o.connect(g); g.connect(bus);
     o.start(t0); o.stop(t0 + dur + 0.05);
   }
 
@@ -93,9 +116,14 @@
 
   /* Lookahead scheduler: keep ~0.6s of music queued ahead of the clock. */
   function tick() {
-    if (!ctx || !scene) return;
+    if (!ctx || !scene || !bus) return;
     var track = TRACKS[scene];
     if (!track) return;
+    // resync after tab throttling or system sleep: if the queue fell far
+    // behind, jump forward instead of dumping a pile of past bars at once
+    if (nextBarTime < ctx.currentTime - 0.5) {
+      nextBarTime = ctx.currentTime + 0.05;
+    }
     var ahead = ctx.currentTime + 0.6;
     var guard = 0;
     while (nextBarTime < ahead && guard++ < 16) {
@@ -112,6 +140,7 @@
     var c = ensure();
     if (!c) return;
     stopScheduler();
+    newBus(); // fades the outgoing scene, opens a fresh bus
     nextBarTime = c.currentTime + 0.1;
     tick();
     timer = setInterval(tick, 250);
@@ -123,7 +152,7 @@
     if (scene === name) return;
     scene = name;
     barIndex = 0;
-    if (!enabled) { stopScheduler(); return; }
+    if (!enabled) { stopScheduler(); fadeBus(); return; }
     startScheduler();
   };
 
@@ -131,7 +160,7 @@
     enabled = !enabled;
     try { localStorage.setItem(MUSIC_KEY, enabled ? "1" : "0"); } catch (e) { /* ignore */ }
     if (enabled) { if (scene) startScheduler(); }
-    else stopScheduler();
+    else { stopScheduler(); fadeBus(); } // silence current bars too
     return enabled;
   };
 })();

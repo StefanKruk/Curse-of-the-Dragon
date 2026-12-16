@@ -125,6 +125,18 @@ section("Music");
   const nowOn = RL.Music.toggle();
   check("music toggle flips state", nowOn === !wasOn);
   RL.Music.toggle(); // restore
+
+  // rapid scene switches interleaved with toggles must stay safe
+  let churnThrew = false;
+  try {
+    for (let i = 0; i < 30; i++) {
+      RL.Music.setScene(i % 3 === 0 ? "title" : i % 3 === 1 ? "town" : "wild");
+      RL.Music.toggle();
+      RL.Music.setScene("wild");
+    }
+  } catch (e) { churnThrew = true; }
+  check("rapid scene/toggle churn stays safe", !churnThrew);
+  if (!RL.Music.enabled()) RL.Music.toggle(); // leave music on
 }
 
 // ---------------------------------------------------------------- new game

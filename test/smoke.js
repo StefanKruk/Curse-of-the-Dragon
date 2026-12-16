@@ -28,7 +28,12 @@ require("../js/achievements/ring5.js");
 require("../js/achievements/survive.js");
 require("../js/achievements/win.js");
 require("../js/world.js");
-require("../js/game.js");
+require("../js/game/core.js");
+require("../js/game/items.js");
+require("../js/game/world.js");
+require("../js/game/combat.js");
+require("../js/game/turns.js");
+require("../js/game/economy.js");
 require("../js/save.js");
 
 const RL = global.RL;
@@ -95,11 +100,14 @@ section("Sound");
   const fs = require("fs");
   check("sound registry exists", RL.SFX && Object.keys(RL.SFX).length >= 15);
   // every effect the game triggers must be declared in the registry
-  const src = fs.readFileSync(__dirname + "/../js/game.js", "utf8");
+  // (the rules core is split across js/game/*.js; scan them all)
   const used = {};
-  const re = /sfx\("([a-z]+)"\)/g;
-  let mm;
-  while ((mm = re.exec(src))) used[mm[1]] = true;
+  fs.readdirSync(__dirname + "/../js/game").forEach((f) => {
+    const src = fs.readFileSync(__dirname + "/../js/game/" + f, "utf8");
+    const fileRe = /sfx\("([a-z]+)"\)/g;
+    let mm;
+    while ((mm = fileRe.exec(src))) used[mm[1]] = true;
+  });
   check("game.js triggers a healthy number of effects", Object.keys(used).length >= 12,
     "used=" + Object.keys(used).length);
   const missing = Object.keys(used).filter(n => !RL.SFX[n]);

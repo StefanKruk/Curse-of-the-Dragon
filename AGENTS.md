@@ -5,9 +5,9 @@ Static, dependency-free browser ASCII roguelike ("Curse of the Dragon"). No pack
 ## Architecture quirks
 
 - Plain `<script>` tags, **not** ES modules — the game also runs from `file://`. Everything is an IIFE attaching to a `window.RL` global namespace; there is no import/export anywhere. Do not convert to modules without also fixing `test/*.js`.
-- Load order is fixed in `index.html`: `rng → i18n → sound → music → data → world → game → save → ui → main`. Any new `js/` file must be added there in dependency order.
+- Load order is fixed in `index.html`: `rng → storage → events → i18n → sound → music → data → schema → achievements/core → achievements/* → world → game/core → game/items → game/world → game/combat → game/turns → game/economy → save → ui → main`. Any new `js/` file must be added there in dependency order. The rules core is split across `js/game/*.js` (shared primitives on `RL.G`, see `ARCHITECTURE.md`).
 - DOM-free core: `rng, i18n, sound, music, data, world, game, save` run headless under node (tests `require()` them after shimming `global.window`/`global.localStorage`). Keep these files DOM-free. `ui.js` and `main.js` are the only DOM/browser layer.
-- `js/game.js` rules are DOM-free and turn-based via `RL.Game.act(state, action)` — drive the game through actions in tests, not through UI functions.
+- `js/game/*.js` rules are DOM-free and turn-based via `RL.Game.act(state, action)` — drive the game through actions in tests, not through UI functions.
 
 ## Tests
 

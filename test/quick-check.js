@@ -15,7 +15,12 @@ require("../js/achievements/ring5.js");
 require("../js/achievements/survive.js");
 require("../js/achievements/win.js");
 require("../js/world.js");
-require("../js/game.js");
+require("../js/game/core.js");
+require("../js/game/items.js");
+require("../js/game/world.js");
+require("../js/game/combat.js");
+require("../js/game/turns.js");
+require("../js/game/economy.js");
 const RL = global.RL;
 
 let fails = 0;

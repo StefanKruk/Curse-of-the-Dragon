@@ -237,7 +237,12 @@ js/schema.js    data-object contracts: JSDoc typedefs + field specs the
 js/achievements/  one module per achievement (condition + progress tracker)
                   plus core.js, the abstract registry/evaluation engine
 js/world.js     noise-based open-world generation + FOV / LOS + city walls
-js/game.js      rules: turns, combat, XP, rings, trading (DOM-free)
+js/game/        rules core (DOM-free): core.js (state objects + shared
+                primitives), items.js (factories, pack, equip, use),
+                world.js (population, dungeons, lairs, gather nodes),
+                combat.js (attacks, spells, abilities, AI, statuses, xp),
+                turns.js (actions, puzzles, night activity, end-turn upkeep),
+                economy.js (stock, trade, smithing, enchanting, inn, quests)
 js/save.js      localStorage save/load (base64 fog-of-war), format v5
                 (v2-v4 payloads migrate on load)
 js/ui.js        rendering: map viewport, panels, shop overlays

@@ -9,8 +9,14 @@ anything you shouldn't.
   `window.RL` namespace. The game must keep working from `file://`.
 - **Fixed load order** in `index.html`:
   `rng → storage → events → i18n → sound → music → data → schema →
-  achievements/core → achievements/* → world → game → save → ui → main`.
-  A new `js/` file must be inserted there in dependency order.
+  achievements/core → achievements/* → world →
+  game/core → game/items → game/world → game/combat → game/turns →
+  game/economy → save → ui → main`.
+  A new `js/` file must be inserted there in dependency order. The rules core
+  lives in `js/game/`: `core.js` (state objects + shared primitives on
+  `RL.G`), then `items`, `world`, `combat`, `turns`, `economy` — each aliases
+  what it needs from `RL.G` at load and calls later-loaded files through
+  `RL.Game` at call time.
 - **DOM-free rule core.** `rng, storage, events, i18n, sound, music, data,
   schema, achievements, world, game, save` run headless under node. Only
   `ui.js` and `main.js` touch the DOM.

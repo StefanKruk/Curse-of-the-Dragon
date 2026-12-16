@@ -51,5 +51,40 @@ RL.Game.act(st2, { type: "move", dx: 1, dy: 0 });
 const last = st2.msgs.length > before ? st2.msgs[st2.msgs.length - 1].t : "";
 check("kill message has no raw placeholders", last.indexOf("{") === -1 && last.indexOf("}") === -1, last);
 
+// gather nodes: exist, harvest on step, respawn on schedule
+{
+  const st = RL.Game.newGame("qc-nodes", "warrior");
+  check("nodes generated", st.nodes.length > 50 && st.nodes.every(n => n.ready));
+  let target = null;
+  for (const n of st.nodes) {
+    if (!RL.World.passAt(st.map, n.x + 1, n.y)) continue;
+    if (st.monsters.some(m => m.hp > 0 && Math.max(Math.abs(m.x - n.x), Math.abs(m.y - n.y)) <= 3)) continue;
+    target = n; break;
+  }
+  check("harvestable node found", !!target);
+  st.monsters = st.monsters.filter(m => Math.max(Math.abs(m.x - target.x), Math.abs(m.y - target.y)) > 3);
+  st.player.x = target.x + 1; st.player.y = target.y;
+  const t0 = st.turn;
+  RL.Game.act(st, { type: "move", dx: -1, dy: 0 });
+  check("step harvests materials", st.player.inv.some(i => i.kind === "material"));
+  check("respawn scheduled", target.ready === false && target.respawnAt === t0 + RL.CFG.NODE_RESPAWN);
+  target.respawnAt = st.turn;
+  RL.Game.act(st, { type: "wait" });
+  check("node respawns", target.ready === true);
+}
+
+// smith upgrade: consume mats + gold, raise stats, refuse when short
+{
+  const st = RL.Game.newGame("qc-smith", "warrior");
+  const p = st.player;
+  p.gold = 1000;
+  const before = RL.Game.derived(st).melee[1];
+  check("upgrade refused without materials", RL.Game.doUpgrade(st, { item: p.weapon }) === false);
+  p.inv.push({ kind: "material", mat: "ore", nameKey: "mat.ore" });
+  check("upgrade works with materials", RL.Game.doUpgrade(st, { item: p.weapon }) === true);
+  check("damage raised", RL.Game.derived(st).melee[1] === before + 1 && p.weapon.plus === 1);
+  check("materials consumed", RL.Game.countMat(st, "ore") === 0);
+}
+
 console.log(fails === 0 ? "QUICK CHECK PASSED" : "QUICK CHECK FAILED");
 process.exit(fails === 0 ? 0 : 1);

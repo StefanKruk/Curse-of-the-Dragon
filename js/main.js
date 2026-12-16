@@ -227,7 +227,7 @@
     if (!ps) return;
     state._pendingShop = null;
     if (ps.type === "shop") {
-      RL.UI.showOverlay("shop", { shop: ps.shop, npc: ps.npc, sell: false });
+      RL.UI.showOverlay("shop", { shop: ps.shop, npc: ps.npc, sell: false, mode: "buy" });
     } else if (ps.type === "inn") {
       RL.UI.showOverlay("inn", { npc: ps.npc });
     }
@@ -331,15 +331,23 @@
   function handleOverlayKey(name, key) {
     if (name === "shop") {
       var shop = RL.UI.overlay.data.shop;
+      var sdata = RL.UI.overlay.data;
       if (key === "Escape") { RL.UI.hideOverlay(); return; }
       if (key === "v" || key === "V") {
-        RL.UI.overlay.data.sell = !RL.UI.overlay.data.sell;
+        sdata.mode = sdata.mode === "sell" ? "buy" : "sell";
+        RL.UI.renderOverlay();
+        return;
+      }
+      // smiths can also upgrade gear with gathered materials
+      if ((key === "u" || key === "U") && shop.kind === "smith") {
+        sdata.mode = sdata.mode === "upgrade" ? "buy" : "upgrade";
         RL.UI.renderOverlay();
         return;
       }
       if (key >= "1" && key <= "9") {
         var n = parseInt(key, 10) - 1;
-        if (RL.UI.overlay.data.sell) RL.Game.sellItem(state, shop, n);
+        if (sdata.mode === "sell") RL.Game.sellItem(state, shop, n);
+        else if (sdata.mode === "upgrade") RL.Game.doUpgrade(state, RL.Game.upgradable(state)[n]);
         else RL.Game.buyItem(state, shop, n);
         RL.UI.renderAll(state);
         return;

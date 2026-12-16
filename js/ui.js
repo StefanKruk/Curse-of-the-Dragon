@@ -172,6 +172,11 @@
     villager: { ch: "v", cls: "c-npc-villager" },
   };
 
+  var NODE_GLYPH = {
+    ore: { ch: "%", cls: "c-node-ore" },
+    herb: { ch: "f", cls: "c-node-herb" },
+  };
+
   UI.renderMap = function (state) {
     var p = state.player, map = state.map;
     var ox = clamp(p.x - (CFG.VIEW_W >> 1), 0, CFG.MAP_W - CFG.VIEW_W);
@@ -190,6 +195,11 @@
     for (i = 0; i < state.npcs.length; i++) {
       var n = state.npcs[i];
       if (map.visible[World.idx(n.x, n.y)]) npcGrid[World.idx(n.x, n.y)] = n;
+    }
+    var nodeGrid = {};
+    for (i = 0; i < (state.nodes || []).length; i++) {
+      var nd = state.nodes[i];
+      if (map.explored[World.idx(nd.x, nd.y)]) nodeGrid[World.idx(nd.x, nd.y)] = nd;
     }
 
     var rows = [];
@@ -224,6 +234,11 @@
           } else if (itemGrid[idx]) {
             cell = itemGlyph(itemGrid[idx]);
             if (!vis) cell.cls += " c-dimtile";
+          } else if (nodeGrid[idx]) {
+            var ng = NODE_GLYPH[nodeGrid[idx].kind] || NODE_GLYPH.herb;
+            cell = nodeGrid[idx].ready
+              ? { ch: ng.ch, cls: vis ? ng.cls : ng.cls + " c-dimtile" }
+              : { ch: ng.ch, cls: ng.cls + " c-dimtile" }; // spent: dim until it returns
           } else {
             var b = map.biome[idx];
             var bio = RL.BIOMES[b];
@@ -293,9 +308,35 @@
       ? { t: t("st.points", { n: p.points }), c: "c-points" }
       : { t: t("st.points0", { n: 0 }), c: "c-dim" });
     C.push({ t: "", c: "c-text" });
-    C.push({ t: ") " + (p.weapon ? p.weapon.name + " (" + p.weapon.dmg[0] + "-" + p.weapon.dmg[1] + ")" : t("st.fist")), c: "c-equip" });
-    C.push({ t: "[ " + (p.armor ? p.armor.name + " (" + p.armor.def + ")" : t("st.noarmor")), c: "c-equip" });
+    var wPlus = p.weapon ? (p.weapon.plus || 0) : 0;
+    C.push({
+      t: ") " + (p.weapon
+        ? p.weapon.name + " (" + p.weapon.dmg[0] + "-" + p.weapon.dmg[1] + (wPlus ? " +" + wPlus : "") + ")"
+        : t("st.fist")),
+      c: "c-equip",
+    });
+    C.push({
+      t: "[ " + (p.armor
+        ? p.armor.name + " (" + p.armor.def + (p.armor.plus ? " +" + p.armor.plus : "") + ")"
+        : t("st.noarmor")),
+      c: "c-equip",
+    });
+    // worn slot gear (head/hands/feet), only while worn
+    var SLOT_ICON = { head: "^", hands: "U", feet: "L" };
+    for (var sgi = 0; sgi < RL.GEAR_SLOTS.length; sgi++) {
+      var sg = p[RL.GEAR_SLOTS[sgi]];
+      if (!sg) continue;
+      C.push({
+        t: SLOT_ICON[RL.GEAR_SLOTS[sgi]] + " " + sg.name + " (" + sg.def + (sg.plus ? " +" + sg.plus : "") + ")",
+        c: "c-equip",
+      });
+    }
     C.push({ t: t("st.gold", { g: p.gold, n: p.inv.length }), c: "c-gold" });
+    // gather materials carried in the pack
+    for (var mk in RL.MATERIALS) {
+      var mc = RL.Game.countMat(state, mk);
+      if (mc > 0) C.push({ t: RL.t(RL.MATERIALS[mk].nameKey) + ": " + mc, c: "c-stat" });
+    }
     C.push({ t: t("st.ring", { r: ring, max: CFG.RING_MAX }), c: ring >= 3 ? "c-hpbar-low" : "c-dim" });
     // nearest visible foe with an HP bar, so mob health is always readable
     var foe = null, foeD = 99;
@@ -416,14 +457,16 @@
         var label = (i + 1) + ". " + itemName(it);
         var extra = "";
         if (it.kind === "weapon") {
-          extra = " (" + it.dmg[0] + "-" + it.dmg[1] + " " + t("shop.dmg") + ")";
+          extra = " (" + it.dmg[0] + "-" + it.dmg[1] + " " + t("shop.dmg") + (it.plus ? " +" + it.plus : "") + ")";
           if (state.player.weapon) extra += "  [" + t("shop.now") + ": " + state.player.weapon.dmg[0] + "-" + state.player.weapon.dmg[1] + "]";
-        } else if (it.kind === "armor") {
-          extra = " (" + it.def + " " + t("shop.def") + ")";
-          if (state.player.armor) extra += "  [" + t("shop.now") + ": " + state.player.armor.def + "]";
+        } else if (it.kind === "armor" || it.kind === "gear") {
+          extra = " (" + it.def + " " + t("shop.def") + (it.plus ? " +" + it.plus : "") + ")";
+          var nowWorn = it.kind === "gear" ? state.player[it.slot] : state.player.armor;
+          if (nowWorn) extra += "  [" + t("shop.now") + ": " + nowWorn.def + "]";
         }
         extra += "   ~" + RL.Game.sellPrice(it) + "g";
-        var col = (it.kind === "weapon" || it.kind === "armor") ? "c-equip"
+        var col = (it.kind === "weapon" || it.kind === "armor" || it.kind === "gear") ? "c-equip"
+          : it.kind === "material" ? "c-stat"
           : it.kind === "potion" ? (it.ptype === "heal" ? "c-heal" : it.ptype === "mana" ? "c-mana" : "c-boon")
           : "c-scroll";
         C.push({ t: label + extra, c: col });
@@ -459,27 +502,59 @@
       var S = [];
       S.push({ segs: [[t("shop.purse", { g: state.player.gold }), "c-gold"]] });
       S.push({ t: "", c: "c-text" });
-      if (!o.data.sell) {
+      if (o.data.mode === "upgrade") {
+        shopTitle = t("shop.upgrade");
+        var upList = RL.Game.upgradable(state);
+        if (upList.length === 0) S.push({ t: t("inv.empty"), c: "c-dim" });
+        for (var u = 0; u < upList.length; u++) {
+          var ent = upList[u];
+          var eIt = ent.item;
+          var ePlus = eIt.plus || 0;
+          if (ePlus >= CFG.UPGRADE_MAX) {
+            S.push({ t: " " + (u + 1) + ". " + eIt.name + " +" + ePlus + "  [MAX]", c: "c-dim" });
+            continue;
+          }
+          var eCost = RL.Game.upgradeCost(eIt);
+          var eHave = RL.Game.countMat(state, eCost.mat);
+          var canDo = eHave >= eCost.mats && state.player.gold >= eCost.gold;
+          var statNow = eIt.kind === "weapon"
+            ? "(" + eIt.dmg[0] + "-" + eIt.dmg[1] + " " + t("shop.dmg") + ")"
+            : "(" + eIt.def + " " + t("shop.def") + ")";
+          S.push({
+            t: " " + (u + 1) + ". " + eIt.name + " " + statNow + "  →  " +
+              eCost.mats + "× " + RL.t(RL.MATERIALS[eCost.mat].nameKey) + ", " + eCost.gold + "g",
+            c: canDo ? "c-gold" : "c-dim",
+          });
+        }
+        S.push({ t: "", c: "c-text" });
+        S.push({ t: t("shop.upgradehint"), c: "c-dim" });
+      } else if (!o.data.sell) {
         if (shop.stock.length === 0) S.push({ t: t("shop.empty"), c: "c-dim" });
         for (var b = 0; b < shop.stock.length; b++) {
           var w = shop.stock[b];
           var afford = state.player.gold >= w.price;
+          var wearable = w.kind === "weapon" || w.kind === "armor" || w.kind === "gear";
           var stat = "";
           if (w.kind === "weapon") stat = " (" + w.dmg[0] + "-" + w.dmg[1] + " " + t("shop.dmg") + ")";
-          else if (w.kind === "armor") stat = " (" + w.def + " " + t("shop.def") + ")";
+          else if (w.kind === "armor" || w.kind === "gear") stat = " (" + w.def + " " + t("shop.def") + ")";
           var cmp = "";
-          if (w.kind === "weapon" && state.player.weapon) {
-            cmp = "  [" + t("shop.now") + ": " + state.player.weapon.dmg[0] + "-" + state.player.weapon.dmg[1] + "]";
-          } else if (w.kind === "armor" && state.player.armor) {
-            cmp = "  [" + t("shop.now") + ": " + state.player.armor.def + "]";
+          var cmpWith = w.kind === "gear" ? state.player[w.slot]
+            : w.kind === "weapon" ? state.player.weapon
+            : w.kind === "armor" ? state.player.armor : null;
+          if (cmpWith) {
+            cmp = "  [" + t("shop.now") + ": " +
+              (w.kind === "weapon" ? cmpWith.dmg[0] + "-" + cmpWith.dmg[1] : cmpWith.def) + "]";
           }
-          var col2 = (w.kind === "weapon" || w.kind === "armor") ? "c-equip"
+          var col2 = wearable ? "c-equip"
             : w.kind === "potion" ? (w.ptype === "heal" ? "c-heal" : w.ptype === "mana" ? "c-mana" : "c-boon")
             : "c-scroll";
           S.push({ t: " " + (b + 1) + ". " + itemName(w) + stat + cmp + "   " + w.price + "g", c: afford ? col2 : "c-dim" });
         }
         S.push({ t: "", c: "c-text" });
         S.push({ t: t("shop.buyhint"), c: "c-dim" });
+        if (shop.kind === "smith") {
+          S.push({ t: t("shop.smithhint"), c: "c-dim" });
+        }
       } else {
         var inv2 = state.player.inv;
         if (inv2.length === 0) S.push({ t: t("shop.nosell"), c: "c-dim" });
@@ -529,6 +604,11 @@
         { t: t("help.w3"), c: "c-text" },
         { t: t("help.w4"), c: "c-text" },
         { t: t("help.w5"), c: "c-text" },
+        { t: "", c: "c-text" },
+        { t: t("help.mat"), c: "c-title2" },
+        { t: t("help.m1"), c: "c-text" },
+        { t: t("help.m2"), c: "c-text" },
+        { t: t("help.m3"), c: "c-text" },
         { t: "", c: "c-text" },
         { t: t("help.symbols"), c: "c-title2" },
         { t: t("help.s1"), c: "c-text" },

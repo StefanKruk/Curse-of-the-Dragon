@@ -27,6 +27,14 @@ and switchable on the title screen.
   sell view. Weapons and armor show their stats (and what you currently wear)
   right in the shop list. The inn heals you for gold. Villagers make small
   talk.
+- **Gear slots** — besides weapon and chest armor you can wear head, hands and
+  feet gear; every worn piece adds its defense, and better finds auto-equip.
+- **Gather materials** — ore veins (`%`) in the hills and herb patches (`f`)
+  in the woods are harvested by walking onto them. Spent nodes refill after a
+  while, so the wilds keep giving.
+- **Smithing** — the blacksmith's `u` workbench upgrades your gear with
+  gathered materials (ore for weapons, ether dust for armor): +1 damage or
+  defense per level, up to +5, with costs that scale.
 - **Readable foes & friends** — foes carry a red aura, friends a green one,
   you a gold glow; a monster that notices you flares bright red; wounded
   monsters tint orange then flash red; elites pulse pink and bosses pulse red.
@@ -79,13 +87,15 @@ so it also runs straight from the filesystem.
 | `L` (title) | Cycle language |
 
 In shops: numbers buy (or sell, in the sell view), `v` toggles views,
-`Esc` leaves. At the inn: `1` rests for gold.
+`Esc` leaves. At the smith: `u` opens the upgrade workbench. At the inn:
+`1` rests for gold.
 
 ## Symbols
 
 ```
 @ you        * amulet      $ gold         ! potion       ? scroll
 ) weapon     [ armor       + door / gate
+% ore vein   f herb patch  (walk onto them to gather)
 ~ water      : sand        , grass        Y forest       ^ hills
 A mountains  = swamp       . road         # city wall
 ```
@@ -118,7 +128,7 @@ js/i18n.js      translations (en/it/fr/de/nl) + EN fallback
 js/data.js      tuning constants, biomes, classes, monsters, shops
 js/world.js     noise-based open-world generation + FOV / LOS + city walls
 js/game.js      rules: turns, combat, XP, rings, trading (DOM-free)
-js/save.js      localStorage save/load (base64 fog-of-war), format v2
+js/save.js      localStorage save/load (base64 fog-of-war), format v3
 js/ui.js        rendering: map viewport, panels, shop overlays
 js/main.js      title screen, input handling, language switching
 test/smoke.js   headless logic tests (node test/smoke.js)
@@ -133,10 +143,12 @@ node test/smoke.js
 ```
 
 It checks seed determinism, world connectivity (every town and the shrine
-reachable from home, gates in every city wall), trading and inn economy, town
-sanctuary rules, i18n fallback, save round-trips, and runs randomized bot games
-asserting world invariants (nothing inside solids, no stacked entities,
-HP/mana bounds, monsters kept out of towns).
+reachable from home, gates in every city wall), trading and inn economy, gear
+slots and auto-equip, gather nodes (harvest, spend, respawn), smith upgrades
+(costs, consumption, caps), town sanctuary rules, i18n fallback and coverage
+of every key in all five languages, save round-trips including v2 migration,
+and runs randomized bot games asserting world invariants (nothing inside
+solids, no stacked entities, HP/mana bounds, monsters kept out of towns).
 
 ## License
 

@@ -1,11 +1,35 @@
-/* save.js - save/load game state to localStorage (open-world format v2). */
+/* save.js - save/load game state to localStorage (open-world format v3).
+   v2 saves are migrated on load: gear slots default to empty and gather
+   nodes are regenerated fresh (all ready). */
 (function () {
   "use strict";
   var RL = (window.RL = window.RL || {});
   var CFG = RL.CFG;
   var World = RL.World;
-  var SAVE_KEY = "seeded-deep-save-v2";
-  var SAVE_VERSION = 2;
+  var SAVE_KEY = "seeded-deep-save-v2"; // key kept from v2 for continuity
+  var SAVE_VERSION = 3;
+
+  function versionOk(v) { return v === SAVE_VERSION || v === 2; }
+
+  /* Fresh node list with live state, ids continuing after `startId`. */
+  function freshNodes(gen, startId) {
+    var out = [], id = startId;
+    var src = gen.nodes || [];
+    for (var i = 0; i < src.length; i++) {
+      out.push({ id: id++, x: src[i].x, y: src[i].y, kind: src[i].kind, ready: true, respawnAt: 0 });
+    }
+    return out;
+  }
+
+  /* Old saves lack slot fields and item kinds on equipped copies. */
+  function migratePlayer(p) {
+    if (p.head == null) p.head = null;
+    if (p.hands == null) p.hands = null;
+    if (p.feet == null) p.feet = null;
+    if (p.weapon && !p.weapon.kind) p.weapon.kind = "weapon";
+    if (p.armor && !p.armor.kind) p.armor.kind = "armor";
+    return p;
+  }
 
   // --- base64 helpers for Uint8Array ---
   function b64FromBytes(u8) {
@@ -34,7 +58,7 @@
       var raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return null;
       var data = JSON.parse(raw);
-      if (data.v !== SAVE_VERSION || data.mapW !== CFG.MAP_W || data.mapH !== CFG.MAP_H) {
+      if (!versionOk(data.v) || data.mapW !== CFG.MAP_W || data.mapH !== CFG.MAP_H) {
         return { incompatible: true };
       }
       return {
@@ -67,6 +91,7 @@
       items: state.items,
       npcs: state.npcs,
       shops: state.shops,
+      nodes: state.nodes || [],
       exploredB64: b64FromBytes(state.map.explored),
     });
   };
@@ -88,17 +113,26 @@
       var raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return null;
       var data = JSON.parse(raw);
-      if (data.v !== SAVE_VERSION || data.mapW !== CFG.MAP_W || data.mapH !== CFG.MAP_H) {
+      if (!versionOk(data.v) || data.mapW !== CFG.MAP_W || data.mapH !== CFG.MAP_H) {
         return null;
       }
       var gen = World.generate(data.seed);
       var explored = bytesFromB64(data.exploredB64);
       if (explored.length !== CFG.MAP_W * CFG.MAP_H) return null;
+      migratePlayer(data.player);
+
+      // v3 saves carry node state; older ones get fresh (all-ready) nodes
+      var nodes = data.nodes;
+      var nextId = data.nextId;
+      if (!nodes || !nodes.length) {
+        nodes = freshNodes(gen, nextId);
+        nextId = Math.max(nextId, nextId + nodes.length);
+      }
 
       var state = {
         seed: data.seed,
         turn: data.turn,
-        nextId: data.nextId,
+        nextId: nextId,
         rng: RL.sfc32(data.rng.a, data.rng.b, data.rng.c, data.rng.d),
         player: data.player,
         map: {
@@ -114,6 +148,7 @@
         items: data.items || [],
         npcs: data.npcs || [],
         shops: data.shops || [],
+        nodes: nodes,
         msgs: [],
         over: false,
       };

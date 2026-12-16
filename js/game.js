@@ -43,8 +43,9 @@
         level: 1, xp: 0, points: 0,
         hp: 1, mana: 0,
         gold: 30, kills: 0,
-        weapon: { name: cls.weapon.name, dmg: cls.weapon.dmg.slice() },
-        armor: { name: cls.armor.name, def: cls.armor.def },
+        weapon: { kind: "weapon", name: cls.weapon.name, dmg: cls.weapon.dmg.slice() },
+        armor: { kind: "armor", name: cls.armor.name, def: cls.armor.def },
+        head: null, hands: null, feet: null,
         inv: [],
         amuletTaken: false, victory: false,
       },
@@ -61,9 +62,15 @@
       items: [],
       npcs: [],
       shops: [],
+      nodes: [],
       msgs: [],
       over: false,
     };
+    // gather nodes are placed by world gen; give them live state here
+    for (var ni0 = 0; ni0 < (gen.nodes || []).length; ni0++) {
+      var gn = gen.nodes[ni0];
+      state.nodes.push({ id: state.nextId++, x: gn.x, y: gn.y, kind: gn.kind, ready: true, respawnAt: 0 });
+    }
     populateWorld(state);
     // always start at the city gate, not the middle of the square
     var gate = findGate(state, state.map.towns[0]);
@@ -319,8 +326,9 @@
         if (roll < 0.35) item = goldItem(rng, ring);
         else if (roll < 0.55) item = potionItem(rng);
         else if (roll < 0.7) item = scrollItem(rng);
-        else if (roll < 0.87) item = weaponItem(rng, ring);
-        else item = armorItem(rng, ring);
+        else if (roll < 0.82) item = weaponItem(rng, ring);
+        else if (roll < 0.9) item = armorItem(rng, ring);
+        else item = gearItem(rng, ring, RL.GEAR_SLOTS[rng.int(RL.GEAR_SLOTS.length)]);
       }
       item.x = lpos.x; item.y = lpos.y; item.id = state.nextId++;
       state.items.push(item);
@@ -358,10 +366,18 @@
     var base = RL.ARMOR_BASE[baseIdx];
     return { kind: "armor", name: RL.ARMOR_PREFIX[tier] + " " + base.name, def: base.def + rng.int(2), tier: tier };
   }
+  function gearItem(rng, ring, slot) {
+    var bases = RL.GEAR_BASE[slot];
+    var maxTier = RL.ARMOR_PREFIX.length - 1;
+    var tier = clamp(Math.floor(ring / 1.5) + rng.int(2), 0, maxTier);
+    var base = bases[clamp(tier, 0, bases.length - 1)];
+    return { kind: "gear", slot: slot, name: RL.ARMOR_PREFIX[tier] + " " + base.name, def: base.def + rng.int(2), tier: tier };
+  }
   Game.weaponItem = weaponItem;
   Game.armorItem = armorItem;
+  Game.gearItem = gearItem;
 
-  function priceItem(rng, kind, tier) {
+  function priceItem(rng, kind, tier, slot) {
     if (kind === "weapon") {
       var it = weaponItem(rng, tier * 1.5);
       it.price = Game.itemValue(it);
@@ -371,6 +387,11 @@
       var ar = armorItem(rng, tier * 1.5);
       ar.price = Game.itemValue(ar);
       return ar;
+    }
+    if (kind === "gear" && slot && RL.GEAR_BASE[slot]) {
+      var g = gearItem(rng, tier * 1.5, slot);
+      g.price = Game.itemValue(g);
+      return g;
     }
     return null;
   }
@@ -397,6 +418,10 @@
     for (var i = 0; i < 3; i++) stock.push(priceItem(rng, "weapon", tier));
     stock.push(priceItem(rng, "armor", tier));
     stock.push(priceItem(rng, "armor", Math.max(0, tier - 1)));
+    // slot gear: one piece per wear slot
+    stock.push(priceItem(rng, "gear", tier, "head"));
+    stock.push(priceItem(rng, "gear", tier, "hands"));
+    stock.push(priceItem(rng, "gear", tier, "feet"));
     return stock;
   }
   function wizardStock(rng, tier) {
@@ -410,10 +435,12 @@
   }
 
   Game.itemValue = function (item) {
-    if (item.kind === "weapon") return 20 + (item.dmg[0] + item.dmg[1]) * 5;
-    if (item.kind === "armor") return 15 + item.def * 10;
+    var plus = item.plus || 0;
+    if (item.kind === "weapon") return 20 + (item.dmg[0] + item.dmg[1] + 2 * plus) * 5;
+    if (item.kind === "armor" || item.kind === "gear") return 15 + (item.def + plus) * 10;
     if (item.kind === "potion") return RL.ITEM_VALUE[item.ptype] || 20;
     if (item.kind === "scroll") return RL.ITEM_VALUE[item.sid] || 40;
+    if (item.kind === "material") return (RL.MATERIALS[item.mat] || {}).value || 0;
     return 0;
   };
   Game.sellPrice = function (item) { return Math.max(1, Math.floor(Game.itemValue(item) * 0.45)); };
@@ -450,6 +477,112 @@
     return true;
   };
 
+  // ---------------------------------------------------------------- gathering
+  function nodeAt(state, x, y) {
+    for (var i = 0; i < state.nodes.length; i++) {
+      var n = state.nodes[i];
+      if (n.x === x && n.y === y) return n;
+    }
+    return null;
+  }
+  Game.nodeAt = nodeAt;
+
+  /* Walking onto a ready node harvests it: 1 unit, 25% chance of a bonus
+     unit. The node is spent until its respawn turn passes. */
+  function harvestAt(state, x, y) {
+    var n = nodeAt(state, x, y);
+    if (!n || !n.ready) return;
+    var mat = RL.NODE_MAT[n.kind];
+    if (!mat) return;
+    var count = 1 + (state.rng.chance(0.25) ? 1 : 0);
+    n.ready = false;
+    n.respawnAt = state.turn + CFG.NODE_RESPAWN;
+    for (var i = 0; i < count; i++) {
+      state.player.inv.push({ kind: "material", mat: mat, nameKey: RL.MATERIALS[mat].nameKey });
+    }
+    Game.log(state, RL.t("log.gather", { n: count, name: RL.t(RL.MATERIALS[mat].nameKey) }), "loot");
+  }
+  Game.harvestAt = harvestAt;
+
+  Game.countMat = function (state, mat) {
+    var c = 0;
+    for (var i = 0; i < state.player.inv.length; i++) {
+      if (state.player.inv[i].kind === "material" && state.player.inv[i].mat === mat) c++;
+    }
+    return c;
+  };
+
+  // ---------------------------------------------------------------- smithing
+  /* Weapons are upgraded with ore, wearable armor/gear with ether dust.
+     Cost grows linearly with the current enhancement level. */
+  Game.MAT_FOR = { weapon: "ore", armor: "dust", gear: "dust" };
+
+  Game.upgradeCost = function (item) {
+    var n = (item.plus || 0) + 1;
+    return {
+      mat: Game.MAT_FOR[item.kind] || "ore",
+      mats: n,
+      gold: (item.kind === "weapon" ? 25 : 20) * n,
+    };
+  };
+
+  /* Everything the smith can work on: all worn pieces, then spare gear. */
+  Game.upgradable = function (state) {
+    var p = state.player, out = [];
+    var worn = [
+      { item: p.weapon, label: "slot.weapon" },
+      { item: p.armor, label: "slot.chest" },
+      { item: p.head, label: "slot.head" },
+      { item: p.hands, label: "slot.hands" },
+      { item: p.feet, label: "slot.feet" },
+    ];
+    for (var i = 0; i < worn.length; i++) {
+      if (worn[i].item) out.push({ item: worn[i].item, label: worn[i].label });
+    }
+    for (var j = 0; j < p.inv.length; j++) {
+      var it = p.inv[j];
+      var slot = slotOf(it);
+      if (!slot) continue;
+      var label = it.kind === "gear" ? "slot." + it.slot
+        : it.kind === "armor" ? "slot.chest" : "slot.weapon";
+      out.push({ item: it, label: label });
+    }
+    return out;
+  };
+
+  Game.doUpgrade = function (state, entry) {
+    if (!entry || !entry.item) return false;
+    var p = state.player, it = entry.item;
+    var plus = it.plus || 0;
+    if (plus >= CFG.UPGRADE_MAX) {
+      Game.log(state, RL.t("log.upgrademax", { name: itemName(it) }), "dim");
+      return false;
+    }
+    var cost = Game.upgradeCost(it);
+    var have = Game.countMat(state, cost.mat);
+    if (have < cost.mats) {
+      Game.log(state, RL.t("log.needmat", {
+        n: cost.mats - have, name: RL.t(RL.MATERIALS[cost.mat].nameKey),
+      }), "dim");
+      return false;
+    }
+    if (p.gold < cost.gold) {
+      Game.log(state, RL.t("log.upgradepoor", { g: cost.gold }), "dim");
+      return false;
+    }
+    var need = cost.mats;
+    for (var i = p.inv.length - 1; i >= 0 && need > 0; i--) {
+      if (p.inv[i].kind === "material" && p.inv[i].mat === cost.mat) {
+        p.inv.splice(i, 1);
+        need--;
+      }
+    }
+    p.gold -= cost.gold;
+    it.plus = plus + 1;
+    Game.log(state, RL.t("log.upgraded", { name: itemName(it), p: it.plus }), "lvl");
+    return true;
+  };
+
   Game.innRest = function (state) {
     var p = state.player;
     var cost = 10 + p.level * 4 + Game.ringAt(state, p.x, p.y) * 4;
@@ -471,15 +604,21 @@
     var maxHp = 15 + p.vit * 2 + cls.hpBonus + (p.level - 1) * 2;
     var maxMana = p.cls === "mage" ? p.int * 2 : p.cls === "cleric" ? p.int + 4 : 0;
     var strBonus = Math.floor((p.str - 10) / 2);
+    var wPlus = p.weapon ? (p.weapon.plus || 0) : 0;
     var melee;
     if (p.weapon) {
-      melee = [p.weapon.dmg[0] + strBonus, p.weapon.dmg[1] + strBonus];
+      melee = [p.weapon.dmg[0] + strBonus + wPlus, p.weapon.dmg[1] + strBonus + wPlus];
     } else {
       melee = [1 + Math.floor(p.str / 4), 3 + Math.floor(p.str / 3)];
     }
     if (melee[0] < 1) melee[0] = 1;
     if (melee[1] < melee[0]) melee[1] = melee[0];
-    var def = (p.armor ? p.armor.def : 0) + Math.floor(p.vit / 5);
+    // defense stacks across every worn slot, upgrades included
+    var def = Math.floor(p.vit / 5);
+    var worn = [p.armor, p.head, p.hands, p.feet];
+    for (var wi = 0; wi < worn.length; wi++) {
+      if (worn[wi]) def += worn[wi].def + (worn[wi].plus || 0);
+    }
     var dodge = clamp(0.05 + p.dex * 0.01 + cls.dodgeBonus, 0, 0.45);
     var crit = clamp(0.04 + p.dex * 0.006 + (p.cls === "rogue" ? 0.05 : 0), 0, 0.4);
     return { maxHp: maxHp, maxMana: maxMana, melee: melee, def: def, dodge: dodge, crit: crit, strBonus: strBonus };
@@ -573,10 +712,23 @@
 
   // ---------------------------------------------------------------- items on ground
   function dropItem(state, item, x, y) {
-    var copy = { id: state.nextId++, kind: item.kind, name: item.name, x: x, y: y };
+    var copy = {};
+    for (var k in item) copy[k] = item[k];
+    delete copy.price;
     if (item.dmg) copy.dmg = item.dmg.slice();
-    if (item.def != null) copy.def = item.def;
+    copy.id = state.nextId++;
+    copy.x = x; copy.y = y;
     state.items.push(copy);
+  }
+
+  /* Wearable copy for an equipment slot: keeps kind/slot/plus so the piece
+     can be swapped back into the inventory and upgraded later. */
+  function equipCopy(it) {
+    var c = {};
+    for (var k in it) c[k] = it[k];
+    delete c.price;
+    if (it.dmg) c.dmg = it.dmg.slice();
+    return c;
   }
 
   function removeFromInv(state, item) {
@@ -584,26 +736,27 @@
     if (i !== -1) state.player.inv.splice(i, 1);
   }
 
+  /* Which player slot a wearable belongs to. */
+  function slotOf(it) {
+    if (it.kind === "weapon") return "weapon";
+    if (it.kind === "armor") return "armor";
+    if (it.kind === "gear") return it.slot;
+    return null;
+  }
+
   function tryAutoEquip(state, item) {
+    var slot = slotOf(item);
+    if (!slot) return false;
     var p = state.player;
-    if (item.kind === "weapon") {
-      if (!p.weapon || item.dmg[1] > p.weapon.dmg[1]) {
-        if (p.weapon) dropItem(state, p.weapon, p.x, p.y);
-        p.weapon = { name: item.name, dmg: item.dmg.slice() };
-        removeFromInv(state, item);
-        Game.log(state, RL.t("log.equip", { name: itemName(item) }), "loot");
-        return true;
-      }
-    } else if (item.kind === "armor") {
-      if (!p.armor || item.def > p.armor.def) {
-        if (p.armor) dropItem(state, p.armor, p.x, p.y);
-        p.armor = { name: item.name, def: item.def };
-        removeFromInv(state, item);
-        Game.log(state, RL.t("log.equip", { name: itemName(item) }), "loot");
-        return true;
-      }
-    }
-    return false;
+    var cur = p[slot];
+    var better = !cur ||
+      (item.kind === "weapon" ? item.dmg[1] > cur.dmg[1] : item.def > cur.def);
+    if (!better) return false;
+    if (cur) dropItem(state, cur, p.x, p.y);
+    p[slot] = equipCopy(item);
+    removeFromInv(state, item);
+    Game.log(state, RL.t("log.equip", { name: itemName(item) }), "loot");
+    return true;
   }
 
   function pickupAt(state, x, y) {
@@ -638,12 +791,10 @@
     var rng = state.rng;
     var d = Game.derived(state);
 
-    if (it.kind === "weapon" || it.kind === "armor") {
-      var slot = it.kind === "weapon" ? "weapon" : "armor";
-      var old = p[slot];
-      p[slot] = it.kind === "weapon"
-        ? { name: it.name, dmg: it.dmg.slice() }
-        : { name: it.name, def: it.def };
+    var eqSlot = slotOf(it);
+    if (eqSlot) {
+      var old = p[eqSlot];
+      p[eqSlot] = equipCopy(it);
       removeFromInv(state, it);
       if (old) p.inv.push(old);
       Game.log(state, RL.t("log.equip", { name: itemName(it) }), "loot");
@@ -961,12 +1112,18 @@
       state._lastBuilding = null;
     }
     pickupAt(state, nx, ny);
+    harvestAt(state, nx, ny);
     return true;
   }
 
   function endTurn(state) {
     var p = state.player;
     state.turn++;
+    // spent gather nodes come back once their respawn turn passes
+    for (var ni = 0; ni < state.nodes.length; ni++) {
+      var nd = state.nodes[ni];
+      if (!nd.ready && state.turn >= nd.respawnAt) nd.ready = true;
+    }
     var d = Game.derived(state);
     var hpEvery = p.vit >= 15 ? 10 : 16;
     if (state.turn % hpEvery === 0 && p.hp < d.maxHp) p.hp++;

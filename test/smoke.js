@@ -224,6 +224,166 @@ section("Trading & inn");
   check("inn rest without gold refused", RL.Game.innRest(st) === false);
 }
 
+// ---------------------------------------------------------------- gear slots
+section("Gear slots");
+{
+  // smiths stock head/hands/feet gear
+  const saw = { head: false, hands: false, feet: false };
+  for (let s = 0; s < 6; s++) {
+    const stx = RL.Game.newGame("gear-seed-" + s, "warrior");
+    for (const shop of stx.shops) {
+      for (const it of shop.stock) {
+        if (it.kind === "gear" && saw[it.slot] !== undefined) saw[it.slot] = true;
+      }
+    }
+  }
+  check("smiths sell head/hands/feet gear", saw.head && saw.hands && saw.feet);
+
+  const st = RL.Game.newGame("gear-test", "warrior");
+  const p = st.player;
+  check("new slots start empty", p.head === null && p.hands === null && p.feet === null);
+  const defBefore = RL.Game.derived(st).def;
+  p.inv.push({ kind: "gear", slot: "head", name: "Iron Helm", def: 3, tier: 2 });
+  RL.Game.useItem(st, p.inv.length - 1);
+  check("gear equips to its slot", p.head && p.head.name === "Iron Helm" && p.head.kind === "gear");
+  check("head adds defense", RL.Game.derived(st).def === defBefore + 3);
+  // swapping returns the old piece to the inventory (with kind intact)
+  p.inv.push({ kind: "gear", slot: "head", name: "Great Helm", def: 4, tier: 3 });
+  RL.Game.useItem(st, p.inv.length - 1);
+  check("swap: new piece worn", p.head.name === "Great Helm");
+  check("swap: old piece back in inventory, re-equipable",
+    p.inv.some(i => i.name === "Iron Helm" && i.kind === "gear"));
+
+  // auto-equip on pickup goes to the right slot and only when better
+  const st3 = RL.Game.newGame("autoequip-test", "warrior");
+  let spot = null;
+  for (const d of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    if (World.passAt(st3.map, st3.player.x + d[0], st3.player.y + d[1])) { spot = d; break; }
+  }
+  check("autoequip test: passable neighbor found", !!spot);
+  st3.items.push({ id: 900001, kind: "gear", slot: "feet", name: "Test Boots", def: 2, tier: 1, x: st3.player.x + spot[0], y: st3.player.y + spot[1] });
+  RL.Game.act(st3, { type: "move", dx: spot[0], dy: spot[1] });
+  check("picked-up gear auto-equips to feet", st3.player.feet && st3.player.feet.name === "Test Boots");
+  // worse gear on the ground stays in the pack
+  st3.items.push({ id: 900002, kind: "gear", slot: "feet", name: "Poor Boots", def: 1, tier: 0, x: st3.player.x, y: st3.player.y });
+  // walk off and back onto the tile to pick it up again
+  if (World.passAt(st3.map, st3.player.x - spot[0], st3.player.y - spot[1])) {
+    RL.Game.act(st3, { type: "move", dx: -spot[0], dy: -spot[1] });
+    RL.Game.act(st3, { type: "move", dx: spot[0], dy: spot[1] });
+    check("worse gear is kept, not auto-equipped",
+      st3.player.inv.some(i => i.name === "Poor Boots") && st3.player.feet.name === "Test Boots");
+  }
+}
+
+// ---------------------------------------------------------------- gathering
+section("Gather nodes & materials");
+{
+  const g1 = World.generate("node-seed");
+  const g2 = World.generate("node-seed");
+  check("node placement is deterministic", JSON.stringify(g1.nodes) === JSON.stringify(g2.nodes));
+  check("both node kinds generated",
+    g1.nodes.some(n => n.kind === "ore") && g1.nodes.some(n => n.kind === "herb"),
+    "ore=" + g1.nodes.filter(n => n.kind === "ore").length + " herb=" + g1.nodes.filter(n => n.kind === "herb").length);
+  let onLand = true, notTown = true;
+  for (const n of g1.nodes) {
+    if (!World.passAt(g1, n.x, n.y)) onLand = false;
+    for (const t of g1.towns) {
+      if (Math.max(Math.abs(n.x - t.x), Math.abs(n.y - t.y)) <= RL.CFG.TOWN_SAFE) notTown = false;
+    }
+  }
+  check("nodes stand on passable ground", onLand);
+  check("no nodes inside town sanctuaries", notTown);
+
+  const st = RL.Game.newGame("gather-test", "warrior");
+  check("state carries live nodes", st.nodes.length > 50 && st.nodes.every(n => n.ready === true));
+
+  // find a node with a passable, monster-free east neighbor to walk onto it from
+  let target = null;
+  for (const n of st.nodes) {
+    if (!World.passAt(st.map, n.x + 1, n.y)) continue;
+    if (st.monsters.some(m => m.hp > 0 && Math.max(Math.abs(m.x - n.x), Math.abs(m.y - n.y)) <= 3)) continue;
+    target = n; break;
+  }
+  check("found a harvestable node", !!target);
+  // clear the area so wandering monsters can't interrupt the walk
+  st.monsters = st.monsters.filter(m =>
+    Math.max(Math.abs(m.x - target.x), Math.abs(m.y - target.y)) > 3);
+  st.player.x = target.x + 1; st.player.y = target.y;
+  const turnAtStep = st.turn;
+  RL.Game.act(st, { type: "move", dx: -1, dy: 0 });
+  const mats = st.player.inv.filter(i => i.kind === "material");
+  check("stepping on a node gathers materials", mats.length >= 1);
+  check("gathered material is ore or dust",
+    mats.every(i => i.mat === "ore" || i.mat === "dust"));
+  check("node is spent with a respawn turn",
+    target.ready === false && target.respawnAt === turnAtStep + RL.CFG.NODE_RESPAWN);
+
+  // walking over it again while spent yields nothing
+  const matCount = st.player.inv.filter(i => i.kind === "material").length;
+  RL.Game.act(st, { type: "move", dx: 1, dy: 0 });
+  RL.Game.act(st, { type: "move", dx: -1, dy: 0 });
+  check("spent node yields nothing", st.player.inv.filter(i => i.kind === "material").length === matCount);
+
+  // after the respawn interval it works again
+  target.respawnAt = st.turn;
+  RL.Game.act(st, { type: "wait" });
+  check("node respawns after its interval", target.ready === true);
+  RL.Game.act(st, { type: "move", dx: -1, dy: 0 });
+  check("respawned node yields again", st.player.inv.filter(i => i.kind === "material").length > matCount);
+}
+
+// ---------------------------------------------------------------- smithing
+section("Smith upgrades");
+{
+  const st = RL.Game.newGame("smith-test", "warrior");
+  const p = st.player;
+  p.gold = 100000;
+
+  // weapons run on ore
+  const wpn = p.weapon;
+  const cost = RL.Game.upgradeCost(wpn);
+  check("weapon upgrade costs ore", cost.mat === "ore" && cost.mats === 1 && cost.gold === 25);
+  const meleeBefore = RL.Game.derived(st).melee[1];
+  p.inv.push({ kind: "material", mat: "ore", nameKey: "mat.ore" });
+  check("upgrade succeeds with mats + gold", RL.Game.doUpgrade(st, { item: wpn }) === true);
+  check("plus increments", wpn.plus === 1);
+  check("ore consumed", RL.Game.countMat(st, "ore") === 0);
+  check("melee damage raised by 1", RL.Game.derived(st).melee[1] === meleeBefore + 1);
+  check("second upgrade costs more", RL.Game.upgradeCost(wpn).mats === 2 && RL.Game.upgradeCost(wpn).gold === 50);
+  check("upgrade without materials refused", RL.Game.doUpgrade(st, { item: wpn }) === false && wpn.plus === 1);
+
+  // armor & slot gear run on dust
+  const arm = p.armor;
+  const defBefore = RL.Game.derived(st).def;
+  const acost = RL.Game.upgradeCost(arm);
+  check("armor upgrade costs dust", acost.mat === "dust");
+  for (let i = 0; i < acost.mats; i++) p.inv.push({ kind: "material", mat: "dust", nameKey: "mat.dust" });
+  RL.Game.doUpgrade(st, { item: arm });
+  check("armor def raised", arm.plus === 1 && RL.Game.derived(st).def === defBefore + 1);
+
+  p.gold = 0;
+  for (let i = 0; i < 20; i++) p.inv.push({ kind: "material", mat: "dust", nameKey: "mat.dust" });
+  check("upgrade without gold refused", RL.Game.doUpgrade(st, { item: arm }) === false);
+
+  // hard cap
+  p.gold = 1000000;
+  for (let i = 0; i < 200; i++) p.inv.push({ kind: "material", mat: "dust", nameKey: "mat.dust" });
+  for (let k = 0; k < RL.CFG.UPGRADE_MAX + 3; k++) RL.Game.doUpgrade(st, { item: arm });
+  check("upgrade capped at UPGRADE_MAX", arm.plus === RL.CFG.UPGRADE_MAX, "plus=" + arm.plus);
+
+  // the workbench list covers worn pieces and spare gear
+  p.inv.push({ kind: "gear", slot: "hands", name: "Spare Gauntlets", def: 2 });
+  const list = RL.Game.upgradable(st);
+  check("workbench lists weapon + chest + spare gear", list.length >= 3 && list[0].item === p.weapon);
+
+  // materials are sellable loot with trade value
+  check("materials have sell value",
+    RL.Game.sellPrice({ kind: "material", mat: "ore", nameKey: "mat.ore" }) > 0);
+  check("upgraded gear sells for more",
+    RL.Game.sellPrice({ kind: "armor", name: "X", def: 2, plus: 2 }) >
+    RL.Game.sellPrice({ kind: "armor", name: "X", def: 2 }));
+}
+
 // ---------------------------------------------------------------- town sanctuary
 section("Town sanctuary");
 {
@@ -291,6 +451,74 @@ section("Save / load round trip");
     check("rng state restored", loaded.rng.a === orig.rng.a);
     check("terrain identical", loaded.map.pass.every((v, i) => v === World.generate(st.seed).pass[i]));
   }
+}
+
+// ---------------------------------------------------------------- gear/material saves
+section("Save / load with gear, materials & nodes");
+{
+  const st = RL.Game.newGame("save-gear-test", "rogue");
+  st.player.gold = 5000;
+  st.player.inv.push({ kind: "material", mat: "ore", nameKey: "mat.ore" });
+  st.player.inv.push({ kind: "gear", slot: "feet", name: "Iron Boots", def: 2 });
+  st.player.weapon.plus = 2;
+  const spent = st.nodes.find(n => n.ready);
+  spent.ready = false;
+  spent.respawnAt = st.turn + 500;
+  RL.Save.write(st);
+  const loaded = RL.Save.read();
+  check("load works with new fields", !!loaded);
+  if (loaded) {
+    check("nodes persist (count)", loaded.nodes.length === st.nodes.length);
+    const back = loaded.nodes.find(n => n.x === spent.x && n.y === spent.y);
+    check("spent node stays spent", back && back.ready === false && back.respawnAt === spent.respawnAt);
+    check("materials persist", loaded.player.inv.some(i => i.kind === "material" && i.mat === "ore"));
+    check("gear in pack persists", loaded.player.inv.some(i => i.kind === "gear" && i.slot === "feet"));
+    check("upgrade level persists", loaded.player.weapon.plus === 2);
+    check("gear slots exist after load",
+      loaded.player.head === null && loaded.player.hands === null);
+  }
+
+  // v2 save -> migrated on load
+  const raw = JSON.parse(localStorage.getItem("seeded-deep-save-v2"));
+  raw.v = 2;
+  delete raw.nodes;
+  delete raw.player.head; delete raw.player.hands; delete raw.player.feet;
+  delete raw.player.weapon.kind; delete raw.player.armor.kind;
+  localStorage.setItem("seeded-deep-save-v2", JSON.stringify(raw));
+  const info2 = RL.Save.info();
+  check("v2 save accepted (not incompatible)", info2 && !info2.incompatible);
+  const loaded2 = RL.Save.read();
+  check("v2 migration loads", !!loaded2);
+  if (loaded2) {
+    check("v2 migration: nodes regenerated ready",
+      loaded2.nodes.length === st.nodes.length && loaded2.nodes.every(n => n.ready === true));
+    check("v2 migration: missing slots default to null",
+      loaded2.player.head === null && loaded2.player.hands === null && loaded2.player.feet === null);
+    check("v2 migration: equipped pieces get kinds back",
+      loaded2.player.weapon.kind === "weapon" && loaded2.player.armor.kind === "armor");
+    // migrated state is playable: defense derives fine
+    check("v2 migration: derived stats work", RL.Game.derived(loaded2).def > 0);
+  }
+}
+
+// ---------------------------------------------------------------- new-key i18n coverage
+section("i18n coverage for gear & materials");
+{
+  const keys = [
+    "slot.weapon", "slot.chest", "slot.head", "slot.hands", "slot.feet",
+    "mat.ore", "mat.dust",
+    "log.gather", "log.upgraded", "log.needmat", "log.upgradepoor", "log.upgrademax",
+    "shop.upgrade", "shop.upgradehint", "shop.smithhint",
+    "help.mat", "help.m1", "help.m2", "help.m3",
+  ];
+  const saved = RL.lang;
+  const missing = [];
+  for (const lang of RL.LANGS) {
+    RL.lang = lang;
+    for (const k of keys) if (RL.t(k) === k) missing.push(lang + ":" + k);
+  }
+  RL.lang = saved;
+  check("all gear/material keys translated in all 5 languages", missing.length === 0, missing.join(","));
 }
 
 // ---------------------------------------------------------------- long random simulation

@@ -338,7 +338,29 @@
       }
     }
 
-    return { pass: pass, biome: biome, towns: towns, shrine: shrine, buildings: buildings };
+    // ------------------------------------------------------------ gather nodes
+    // Deterministic hash scatter (no game RNG): ore veins on hills, herb
+    // patches in forests & swamps. Town sanctuaries and the shrine precinct
+    // stay node-free, so materials always mean leaving the city.
+    var nodes = [];
+    for (var ny = 2; ny < H - 2; ny++) {
+      for (var nx = 2; nx < W - 2; nx++) {
+        var nbi = biome[idx(nx, ny)];
+        var nkind = nbi === 5 ? "ore" : (nbi === 4 || nbi === 7) ? "herb" : null;
+        if (!nkind || !pass[idx(nx, ny)]) continue;
+        var nearTownN = false;
+        for (var ntt = 0; ntt < towns.length; ntt++) {
+          if (cheb(nx, ny, towns[ntt].x, towns[ntt].y) <= CFG.TOWN_SAFE + 2) { nearTownN = true; break; }
+        }
+        if (nearTownN) continue;
+        if (cheb(nx, ny, shrine.x, shrine.y) <= 6) continue;
+        var nh = (Math.imul(nx + 1, 73856093) ^ Math.imul(ny + 1, 19349663)) >>> 0;
+        if (nh % (nkind === "ore" ? 34 : 30) !== 0) continue;
+        nodes.push({ x: nx, y: ny, kind: nkind });
+      }
+    }
+
+    return { pass: pass, biome: biome, towns: towns, shrine: shrine, buildings: buildings, nodes: nodes };
   };
 
   // ------------------------------------------------------------ helpers

@@ -20,6 +20,8 @@
     TOWN_SAFE: 19,       // sanctuary radius: monsters stay out
     MONSTERS: 150,
     LOOT: 75,
+    NODE_RESPAWN: 240,  // turns until a harvested node comes back
+    UPGRADE_MAX: 5,     // hard cap on gear enhancement level
   };
 
   // ---------------- Biomes ----------------
@@ -137,6 +139,22 @@
     { name: "Chain Mail", def: 4 },
     { name: "Plate Mail", def: 5 },
   ];
+
+  // Slot gear: worn on head / hands / feet in addition to weapon & chest.
+  RL.GEAR_SLOTS = ["head", "hands", "feet"];
+  RL.GEAR_BASE = {
+    head:  [{ name: "Cap", def: 1 }, { name: "Helm", def: 2 }, { name: "Great Helm", def: 3 }],
+    hands: [{ name: "Gloves", def: 1 }, { name: "Gauntlets", def: 2 }],
+    feet:  [{ name: "Leather Boots", def: 1 }, { name: "Iron Boots", def: 2 }, { name: "Greaves", def: 3 }],
+  };
+
+  // Smithing materials, gathered from world nodes (see world.js).
+  // node kind -> material id; value is the trade baseline.
+  RL.NODE_MAT = { ore: "ore", herb: "dust" };
+  RL.MATERIALS = {
+    ore:  { nameKey: "mat.ore",  value: 14 },
+    dust: { nameKey: "mat.dust", value: 18 },
+  };
 
   RL.SCROLL_TYPES = [
     { id: "teleport", name: "Scroll of Teleportation" },

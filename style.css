@@ -203,6 +203,8 @@ pre {
 .c-topbar  { color: #8a919e; }
 .c-help    { color: var(--dim); }
 .c-spellbar { color: #61afef; }
+.c-node-ore  { color: #d19a66; }
+.c-node-herb { color: #8fbf56; }
 
 /* map */
 .c-black     { color: #07090d; }

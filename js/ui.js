@@ -1,8 +1,9 @@
-/* ui.js - all rendering: map viewport, ASCII panels, overlays. */
+/* ui.js - all rendering: open-world map, ASCII panels, overlays, shops. */
 (function () {
   "use strict";
   var RL = (window.RL = window.RL || {});
   var CFG = RL.CFG;
+  var World = RL.World;
   var UI = (RL.UI = {});
 
   UI.overlay = null; // {name, data} or null
@@ -116,9 +117,8 @@
   }
 
   // ---------------------------------------------------------------- map
-  function floorDecor(x, y, depth) {
-    var h = (Math.imul(x + 1, 2654435761) ^ Math.imul(y + 1, 40503) ^ Math.imul(depth, 97)) >>> 0;
-    return h % 100 < 14 ? "," : ".";
+  function decor2(x, y) {
+    return (Math.imul(x + 1, 73856093) ^ Math.imul(y + 1, 19349663)) >>> 0;
   }
 
   function itemGlyph(it) {
@@ -134,20 +134,32 @@
     return { ch: "?", cls: "c-text" };
   }
 
+  var NPC_GLYPH = {
+    merchant: { ch: "M", cls: "c-npc-merchant" },
+    smith: { ch: "B", cls: "c-npc-smith" },
+    wizard: { ch: "W", cls: "c-npc-wizard" },
+    inn: { ch: "I", cls: "c-npc-inn" },
+    villager: { ch: "v", cls: "c-npc-villager" },
+  };
+
   UI.renderMap = function (state) {
     var p = state.player, map = state.map;
     var ox = clamp(p.x - (CFG.VIEW_W >> 1), 0, CFG.MAP_W - CFG.VIEW_W);
     var oy = clamp(p.y - (CFG.VIEW_H >> 1), 0, CFG.MAP_H - CFG.VIEW_H);
 
-    var mobGrid = {}, itemGrid = {};
+    var mobGrid = {}, itemGrid = {}, npcGrid = {};
     var i;
     for (i = 0; i < state.monsters.length; i++) {
       var m = state.monsters[i];
-      if (m.hp > 0 && map.visible[RL.idx(m.x, m.y)]) mobGrid[RL.idx(m.x, m.y)] = m;
+      if (m.hp > 0 && map.visible[World.idx(m.x, m.y)]) mobGrid[World.idx(m.x, m.y)] = m;
     }
     for (i = 0; i < state.items.length; i++) {
       var it = state.items[i];
-      if (map.explored[RL.idx(it.x, it.y)]) itemGrid[RL.idx(it.x, it.y)] = it;
+      if (map.explored[World.idx(it.x, it.y)]) itemGrid[World.idx(it.x, it.y)] = it;
+    }
+    for (i = 0; i < state.npcs.length; i++) {
+      var n = state.npcs[i];
+      if (map.visible[World.idx(n.x, n.y)]) npcGrid[World.idx(n.x, n.y)] = n;
     }
 
     var rows = [];
@@ -156,7 +168,7 @@
       var html = "", runCls = null, runText = "";
       for (var vx = 0; vx < CFG.VIEW_W; vx++) {
         var x = ox + vx;
-        var idx = RL.idx(x, y);
+        var idx = World.idx(x, y);
         var cell = { ch: " ", cls: "c-black" };
 
         if (x === p.x && y === p.y) {
@@ -164,17 +176,22 @@
         } else if (map.explored[idx]) {
           var vis = !!map.visible[idx];
           if (vis && mobGrid[idx]) {
-            var def = RL.MONSTERS[mobGrid[idx].type];
-            cell = { ch: def.ch, cls: "c-mob-" + def.hue };
+            var mob = mobGrid[idx];
+            var def = RL.MONSTERS[mob.type];
+            cell = mob.elite ? { ch: def.ch, cls: "c-elite" } : { ch: def.ch, cls: "c-mob-" + def.hue };
+          } else if (vis && npcGrid[idx]) {
+            cell = NPC_GLYPH[npcGrid[idx].kind];
           } else if (itemGrid[idx]) {
             cell = itemGlyph(itemGrid[idx]);
-            if (!vis) cell.cls += " c-remembered";
-          } else if (map.stairs.x === x && map.stairs.y === y) {
-            cell = { ch: ">", cls: vis ? "c-stairs" : "c-stairs-dim" };
-          } else if (map.walls[idx] === RL.WALL) {
-            cell = { ch: "#", cls: vis ? "c-wall" : "c-wall-dim" };
+            if (!vis) cell.cls += " c-dimtile";
           } else {
-            cell = { ch: floorDecor(x, y, state.depth), cls: vis ? "c-floor" : "c-floor-dim" };
+            var b = map.biome[idx];
+            var bio = RL.BIOMES[b];
+            var glyph = bio.glyph, cls = bio.cls;
+            if (b === 3 && (decor2(x, y) % 3 === 0)) { glyph = RL.GRASS_ALT.glyph; cls = RL.GRASS_ALT.cls; }
+            if (b === 7 && (decor2(x, y) % 7 === 0)) glyph = "~";
+            if (b === 9 && (decor2(x, y) % 11 === 0)) glyph = "+";
+            cell = { ch: glyph, cls: vis ? cls : cls + " c-dimtile" };
           }
         }
 
@@ -209,6 +226,7 @@
     var cls = RL.CLASSES[p.cls];
     var d = RL.Game.derived(state);
     var need = RL.xpNeeded(p.level);
+    var ring = RL.Game.ringAt(state, p.x, p.y);
     var C = [];
 
     C.push({ t: cls.name + "   Level " + p.level, c: "c-player" });
@@ -229,6 +247,7 @@
     C.push({ t: ") " + (p.weapon ? p.weapon.name + " (" + p.weapon.dmg[0] + "-" + p.weapon.dmg[1] + ")" : "bare fists"), c: "c-equip" });
     C.push({ t: "[ " + (p.armor ? p.armor.name + " (" + p.armor.def + ")" : "no armor"), c: "c-equip" });
     C.push({ t: "Gold: " + p.gold + "   Inv: " + p.inv.length + " [I]", c: "c-gold" });
+    C.push({ t: "Danger ring: " + ring + "/" + CFG.RING_MAX, c: ring >= 3 ? "c-hpbar-low" : "c-dim" });
     if (p.amuletTaken) C.push({ t: "* Star Amulet claimed *", c: "c-amulet" });
 
     el.stats.innerHTML = linesToHtml(boxLines(null, C, STATS_CW, "c-border"));
@@ -237,10 +256,15 @@
   UI.renderTopbar = function (state) {
     var p = state.player;
     var cls = RL.CLASSES[p.cls];
-    var t = "== THE SEEDED DEEP ==   seed: " + state.seed +
-      "   depth: " + state.depth + (state.depth === CFG.AMULET_DEPTH ? " (amulet!)" : "") +
-      "   turn: " + state.turn + "   " + cls.name + " Lv" + p.level + " == ";
-    el.topbar.innerHTML = span(esc(pad(t, TOTAL_W)), "c-topbar");
+    var ring = RL.Game.ringAt(state, p.x, p.y);
+    var region = RL.Game.regionName(state);
+    var bio = RL.BIOMES[World.biomeAt(state.map, p.x, p.y)];
+    var segs = [
+      ["== THE SEEDED DEEP ==   seed: " + state.seed + "   ", "c-topbar"],
+      [region, bio.cls],
+      ["   ring " + ring + "   turn " + state.turn + "   " + cls.name + " Lv" + p.level + " == ", "c-topbar"],
+    ];
+    el.topbar.innerHTML = linesToHtml([{ segs: segs }]);
   };
 
   UI.renderLog = function (state) {
@@ -266,8 +290,8 @@
       spells = "  [q] " + RL.SPELLS[cls.spells[0]].name;
       if (cls.spells[1]) spells += "  [e] " + RL.SPELLS[cls.spells[1]].name;
     }
-    var help = " [WASD/arrows/hjkl] move+attack  [.] wait  [>] descend" + spells +
-      "  [i] inventory  [t] train  [S] save  [L] load  [?] help ";
+    var help = " [WASD/arrows/hjkl] move+attack  [.] wait" + spells +
+      "  bump NPCs to trade  [i] inventory  [t] train  [S] save  [L] load  [?] help ";
     lines.push(span(esc(pad(help, TOTAL_W)), "c-help"));
     el.helpbar.innerHTML = lines.join("\n");
   };
@@ -318,6 +342,7 @@
           extra = " (def " + it.def + ")";
           if (state.player.armor) extra += "  [now: " + state.player.armor.def + "]";
         }
+        extra += "   ~" + RL.Game.sellPrice(it) + "g";
         var col = (it.kind === "weapon" || it.kind === "armor") ? "c-equip"
           : it.kind === "potion" ? (it.ptype === "heal" ? "c-heal" : it.ptype === "mana" ? "c-mana" : "c-boon")
           : "c-scroll";
@@ -347,29 +372,86 @@
       lines = boxLines("TRAINING", T, CW, "c-border");
     }
 
+    else if (o.name === "shop") {
+      var shop = o.data.shop;
+      var town = state.map.towns[shop.town];
+      var shopTitle = { merchant: "MERCHANT", smith: "BLACKSMITH", wizard: "WIZARD" }[shop.kind];
+      var S = [];
+      S.push({ segs: [["Your purse: ", "c-dim"], [state.player.gold + " gold", "c-gold"]] });
+      S.push({ t: "", c: "c-text" });
+      if (!o.data.sell) {
+        if (shop.stock.length === 0) S.push({ t: "Sold out. Check back never - this is a one-life world.", c: "c-dim" });
+        for (var b = 0; b < shop.stock.length; b++) {
+          var w = shop.stock[b];
+          var afford = state.player.gold >= w.price;
+          S.push({
+            t: " " + (b + 1) + ". " + pad(w.name, 34) + pad(String(w.price), 5) + " g",
+            c: afford ? "c-gold" : "c-dim",
+          });
+        }
+        S.push({ t: "", c: "c-text" });
+        S.push({ t: "[number] buy    [v] sell items    [Esc] leave", c: "c-dim" });
+      } else {
+        var inv2 = state.player.inv;
+        if (inv2.length === 0) S.push({ t: "You have nothing to sell.", c: "c-dim" });
+        for (var v2 = 0; v2 < inv2.length; v2++) {
+          S.push({
+            t: " " + (v2 + 1) + ". " + pad(inv2[v2].name, 34) + pad(String(RL.Game.sellPrice(inv2[v2])), 5) + " g",
+            c: "c-heal",
+          });
+        }
+        S.push({ t: "", c: "c-text" });
+        S.push({ t: "[number] sell    [v] back to wares    [Esc] leave", c: "c-dim" });
+      }
+      lines = boxLines(shopTitle + " - " + town.name, S, CW, "c-border");
+    }
+
+    else if (o.name === "inn") {
+      var npc = o.data.npc;
+      var town2 = state.map.towns[npc.town];
+      var cost = 10 + state.player.level * 4 + RL.Game.ringAt(state, state.player.x, state.player.y) * 4;
+      var I = [];
+      I.push({ t: "The " + town2.name + " Inn", c: "c-npc-inn" });
+      I.push({ t: "", c: "c-text" });
+      I.push({ t: "\"Warm bed, hot stew, no questions.\"", c: "c-dim" });
+      I.push({ t: "", c: "c-text" });
+      I.push({ t: " [1] Rest here - " + cost + " gold (full heal)", c: state.player.gold >= cost ? "c-gold" : "c-dim" });
+      I.push({ t: " [Esc] leave", c: "c-dim" });
+      lines = boxLines("THE INN", I, CW, "c-border");
+    }
+
     else if (o.name === "help") {
       var H = [
         { t: "GOAL", c: "c-title2" },
-        { t: "Descend 10 depths and claim the Star Amulet (*).", c: "c-text" },
-        { t: "Then keep delving forever, if you dare.", c: "c-text" },
+        { t: "Roam a seeded open world of biomes, towns and danger rings.", c: "c-text" },
+        { t: "Reach the Star Shrine in the far lands and claim the (*) amulet.", c: "c-text" },
         { t: "", c: "c-text" },
         { t: "CONTROLS", c: "c-title2" },
         { t: "Move/attack: arrows, WASD, or hjkl/yubn (8 dirs)", c: "c-text" },
-        { t: "Bump into a monster to attack. [.] or [space] wait.", c: "c-text" },
-        { t: "Stand on > and press > to descend.", c: "c-text" },
+        { t: "Bump a monster to attack. [.] or [space] wait.", c: "c-text" },
+        { t: "Bump an NPC to talk / trade. Shops: numbers buy,", c: "c-text" },
+        { t: "[v] toggles the sell view. The inn heals you for gold.", c: "c-text" },
         { t: "[i] inventory (numbers use/equip)    [t] train stats", c: "c-text" },
         { t: "[S] save    [L] load    [?] this help", c: "c-text" },
         { t: "", c: "c-text" },
-        { t: "SYMBOLS", c: "c-title2" },
-        { t: "@ you    > stairs    $ gold    ! potion    ? scroll", c: "c-text" },
-        { t: ") weapon    [ armor    * amulet", c: "c-text" },
-        { t: "r rat   k kobold   g goblin   b bat    c cultist", c: "c-text" },
-        { t: "w warg   o orc    s skeleton   z zombie   S serpent", c: "c-text" },
-        { t: "G ghoul   O ogre   n necromancer   T troll   D drake", c: "c-text" },
-        { t: "V vampire   & Tomb Guardian", c: "c-text" },
+        { t: "WORLD", c: "c-title2" },
+        { t: "~ water    : sand    , grass    Y forest    ^ hills", c: "c-text" },
+        { t: "A mountains    = swamp    . road    purple . shrine", c: "c-text" },
+        { t: "Water and mountains block. Danger rings scale monsters:", c: "c-text" },
+        { t: "the further from home, the meaner the wilds.", c: "c-text" },
+        { t: "Towns are sanctuaries - monsters won't follow you in.", c: "c-text" },
         { t: "", c: "c-text" },
-        { t: "The world is generated from the seed: same seed,", c: "c-text" },
-        { t: "same dungeon. S saves (also autosaves every 30 turns).", c: "c-text" },
+        { t: "SYMBOLS", c: "c-title2" },
+        { t: "@ you    $ gold    ! potion    ? scroll    ) weapon", c: "c-text" },
+        { t: "[ armor    * amulet", c: "c-text" },
+        { t: "M merchant    B blacksmith    W wizard    I innkeeper", c: "c-text" },
+        { t: "v villager    r rat    b bat    k kobold    g goblin", c: "c-text" },
+        { t: "c cultist    w warg    o orc    s skeleton    z zombie", c: "c-text" },
+        { t: "S serpent    G ghoul    O ogre    n necromancer", c: "c-text" },
+        { t: "T troll    D drake    V vampire    X Bonelord", c: "c-text" },
+        { t: "K Voidmaw    & Tomb Guardian    (bright = elite)", c: "c-text" },
+        { t: "", c: "c-text" },
+        { t: "Same seed, same world. S saves (autosaves every 30 turns).", c: "c-text" },
         { t: "", c: "c-text" },
         { t: "[Esc] or [?] to close", c: "c-dim" },
       ];
@@ -383,7 +465,7 @@
       L.push({ t: "Unsaved progress in the current run will be lost.", c: "c-dim" });
       L.push({ t: "", c: "c-text" });
       if (info) {
-        L.push({ t: "Save:  " + RL.CLASSES[info.cls].name + " Lv" + info.level + ", depth " + info.depth + ", turn " + info.turn, c: "c-gold" });
+        L.push({ t: "Save:  " + RL.CLASSES[info.cls].name + " Lv" + info.level + ", " + info.region + ", turn " + info.turn, c: "c-gold" });
         L.push({ t: "Seed:  " + info.seed, c: "c-gold" });
       }
       L.push({ t: "", c: "c-text" });
@@ -404,7 +486,7 @@
         "       ~~~ R.I.P. ~~~       ",
       ], CW, "c-death-art");
       content.push({ t: "", c: "c-text" });
-      content.push({ t: "The " + RL.CLASSES[p2.cls].name + " fell on depth " + state.depth + ".", c: "c-death" });
+      content.push({ t: "The " + RL.CLASSES[p2.cls].name + " fell in " + RL.Game.regionName(state) + ".", c: "c-death" });
       content.push({ t: "Level " + p2.level + "    Kills " + p2.kills + "    Gold " + p2.gold + "    Turns " + state.turn, c: "c-text" });
       content.push({ t: "Seed: " + state.seed, c: "c-dim" });
       content.push({ t: "", c: "c-text" });
@@ -425,7 +507,7 @@
       vcontent.push({ t: "You claimed the Star Amulet and survived!", c: "c-amulet" });
       vcontent.push({ t: "Level " + p3.level + "    Kills " + p3.kills + "    Gold " + p3.gold + "    Turns " + state.turn, c: "c-text" });
       vcontent.push({ t: "", c: "c-text" });
-      vcontent.push({ t: "[Enter] keep delving (endless mode)", c: "c-dim" });
+      vcontent.push({ t: "[Enter] keep roaming (endless mode)", c: "c-dim" });
       vcontent.push({ t: "[Esc] back to title (run stays saved)", c: "c-dim" });
       lines = boxLines("VICTORY!", vcontent, CW, "c-border");
     }

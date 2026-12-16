@@ -176,20 +176,36 @@ pre {
 
 /* map */
 .c-black     { color: #07090d; }
-.c-wall      { color: #5b6577; }
-.c-wall-dim  { color: #2a3040; }
-.c-floor     { color: #39415a; }
-.c-floor-dim { color: #232939; }
-.c-player    { color: var(--gold); font-weight: bold; }
-.c-stairs      { color: #56b6c2; font-weight: bold; }
-.c-stairs-dim  { color: #2e565e; }
+.c-dimtile   { opacity: 0.45; }
 
-/* monsters */
+/* biomes — the open world, in color */
+.c-water-deep { color: #155a8a; }
+.c-water      { color: #2f8fbf; }
+.c-sand       { color: #d9b36b; }
+.c-grass      { color: #58c458; }
+.c-grass-alt  { color: #8fd14f; }
+.c-forest     { color: #2e9e57; }
+.c-hill       { color: #b08d57; }
+.c-mtn        { color: #9aa4b2; }
+.c-swamp      { color: #96a55f; }
+.c-road       { color: #c2b280; }
+.c-shrine     { color: #b58cd6; }
+
+/* NPCs */
+.c-npc-merchant { color: #ffd166; font-weight: bold; }
+.c-npc-smith    { color: #ff9e64; font-weight: bold; }
+.c-npc-wizard   { color: #c678dd; font-weight: bold; }
+.c-npc-inn      { color: #98c379; font-weight: bold; }
+.c-npc-villager { color: #c8d3f5; }
+
+/* player & monsters */
+.c-player    { color: var(--gold); font-weight: bold; }
 .c-mob-beast     { color: #d19a66; }
 .c-mob-humanoid  { color: #e06c75; }
 .c-mob-undead    { color: #98c379; }
 .c-mob-caster    { color: #c678dd; }
 .c-mob-boss      { color: #ff4d6d; font-weight: bold; animation: pulse 1.2s infinite; }
+.c-elite         { color: #ff79c6; font-weight: bold; animation: pulse 1.6s infinite; }
 
 /* items */
 .c-gold-item { color: #e5c07b; }
@@ -218,6 +234,7 @@ pre {
 .c-log-good  { color: #6ee07a; }
 .c-log-death { color: #ff5555; font-weight: bold; }
 .c-log-spell { color: #c678dd; }
+.c-log-npc   { color: #7fd4c4; }
 
 /* overlays */
 .c-art       { color: var(--fg); }

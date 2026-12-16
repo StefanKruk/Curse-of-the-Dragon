@@ -1,10 +1,11 @@
-/* save.js - save/load game state to localStorage. */
+/* save.js - save/load game state to localStorage (open-world format v2). */
 (function () {
   "use strict";
   var RL = (window.RL = window.RL || {});
   var CFG = RL.CFG;
-  var SAVE_KEY = "seeded-deep-save-v1";
-  var SAVE_VERSION = 1;
+  var World = RL.World;
+  var SAVE_KEY = "seeded-deep-save-v2";
+  var SAVE_VERSION = 2;
 
   // --- base64 helpers for Uint8Array ---
   function b64FromBytes(u8) {
@@ -39,10 +40,10 @@
       return {
         seed: data.seed,
         cls: data.player.cls,
-        depth: data.depth,
         level: data.player.level,
         turn: data.turn,
         gold: data.player.gold,
+        region: data.region || "?",
         when: data.when,
       };
     } catch (e) {
@@ -57,13 +58,15 @@
       mapH: CFG.MAP_H,
       when: Date.now(),
       seed: state.seed,
-      depth: state.depth,
       turn: state.turn,
       nextId: state.nextId,
+      region: RL.Game.regionName(state),
       rng: { a: state.rng.a, b: state.rng.b, c: state.rng.c, d: state.rng.d },
       player: state.player,
       monsters: state.monsters,
       items: state.items,
+      npcs: state.npcs,
+      shops: state.shops,
       exploredB64: b64FromBytes(state.map.explored),
     });
   };
@@ -77,7 +80,9 @@
     }
   };
 
-  /* Rebuild a playable state from the save. Returns null on failure. */
+  /* Rebuild a playable state from the save. Returns null on failure.
+     Terrain is regenerated deterministically from the seed; fog-of-war,
+     entities and shops come from the save. */
   Save.read = function () {
     try {
       var raw = localStorage.getItem(SAVE_KEY);
@@ -86,33 +91,33 @@
       if (data.v !== SAVE_VERSION || data.mapW !== CFG.MAP_W || data.mapH !== CFG.MAP_H) {
         return null;
       }
-      // Regenerate the level shell deterministically from seed+depth,
-      // then overwrite fog-of-war memory from the save.
+      var gen = World.generate(data.seed);
+      var explored = bytesFromB64(data.exploredB64);
+      if (explored.length !== CFG.MAP_W * CFG.MAP_H) return null;
+
       var state = {
         seed: data.seed,
-        depth: data.depth,
         turn: data.turn,
         nextId: data.nextId,
         rng: RL.sfc32(data.rng.a, data.rng.b, data.rng.c, data.rng.d),
         player: data.player,
-        map: null,
+        map: {
+          pass: gen.pass,
+          biome: gen.biome,
+          explored: explored,
+          visible: new Uint8Array(CFG.MAP_W * CFG.MAP_H),
+          towns: gen.towns,
+          shrine: gen.shrine,
+        },
         monsters: data.monsters || [],
         items: data.items || [],
+        npcs: data.npcs || [],
+        shops: data.shops || [],
         msgs: [],
         over: false,
       };
-      var gen = RL.generateLevel(data.seed, data.depth);
-      state.map = {
-        walls: gen.walls,
-        explored: bytesFromB64(data.exploredB64),
-        visible: new Uint8Array(CFG.MAP_W * CFG.MAP_H),
-        rooms: gen.rooms,
-        stairs: gen.stairs,
-        start: gen.start,
-      };
-      if (state.map.explored.length !== CFG.MAP_W * CFG.MAP_H) return null;
-      RL.computeFov(state.map, state.player.x, state.player.y);
-      RL.Game.log(state, "Game resumed. Seed: " + state.seed + " (depth " + state.depth + ")", "info");
+      World.computeFov(state.map, state.player.x, state.player.y);
+      RL.Game.log(state, "Game resumed. Seed: " + state.seed + " (" + (data.region || "the wilds") + ")", "info");
       return state;
     } catch (e) {
       return null;

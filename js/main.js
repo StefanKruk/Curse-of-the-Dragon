@@ -99,7 +99,7 @@
   function refreshTitle() {
     els.titleArt.textContent = renderBanner("SEEDED DEEP");
     els.titleTag.textContent =
-      "        an ASCII roguelike — ten depths, one amulet, no mercy";
+      "       an open-world ASCII roguelike — three towns, five rings, one amulet";
     els.titleFoot.textContent =
       "up/down or 1-4: choose class   ·   enter: begin   ·   C: continue   ·   R: reroll seed";
     renderClassList();
@@ -180,6 +180,17 @@
     if (changed) afterAction();
   }
 
+  function openPendingShop() {
+    var ps = state && state._pendingShop;
+    if (!ps) return;
+    state._pendingShop = null;
+    if (ps.type === "shop") {
+      RL.UI.showOverlay("shop", { shop: ps.shop, npc: ps.npc, sell: false });
+    } else if (ps.type === "inn") {
+      RL.UI.showOverlay("inn", { npc: ps.npc });
+    }
+  }
+
   // ------------------------------------------------------------ input
   var MOVE_KEYS = {
     ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0],
@@ -244,11 +255,11 @@
     if (mv) {
       e.preventDefault();
       act({ type: "move", dx: mv[0], dy: mv[1] });
+      openPendingShop();
       return;
     }
 
     if (key === "." || key === " ") { e.preventDefault(); act({ type: "wait" }); return; }
-    if (key === ">") { e.preventDefault(); act({ type: "descend" }); return; }
     var lk = key.length === 1 ? key.toLowerCase() : key;
 
     if (lk === "q" || lk === "e") {
@@ -275,6 +286,32 @@
   }
 
   function handleOverlayKey(name, key) {
+    if (name === "shop") {
+      var shop = RL.UI.overlay.data.shop;
+      if (key === "Escape") { RL.UI.hideOverlay(); return; }
+      if (key === "v" || key === "V") {
+        RL.UI.overlay.data.sell = !RL.UI.overlay.data.sell;
+        RL.UI.renderOverlay();
+        return;
+      }
+      if (key >= "1" && key <= "9") {
+        var n = parseInt(key, 10) - 1;
+        if (RL.UI.overlay.data.sell) RL.Game.sellItem(state, shop, n);
+        else RL.Game.buyItem(state, shop, n);
+        RL.UI.renderAll(state);
+        return;
+      }
+      return;
+    }
+    if (name === "inn") {
+      if (key === "Escape") { RL.UI.hideOverlay(); return; }
+      if (key === "1") {
+        RL.Game.innRest(state);
+        RL.UI.renderAll(state);
+        return;
+      }
+      return;
+    }
     if (name === "inventory") {
       if (key === "Escape" || key === "i" || key === "I") { RL.UI.hideOverlay(); return; }
       if (key >= "1" && key <= "9") {

@@ -1,54 +1,53 @@
-# The Seeded Deep
+# Curse of the Dragon
 
 A complete **open-world ASCII roguelike** that runs entirely in the browser —
 no build step, no dependencies, no server-side code. Every pixel of the UI is
 drawn with characters: the colorful biome map, the status panels, the message
 log, shop menus, even the death skull and victory star are ASCII.
 
-```
- ____                   _ ____             _   _
-/ ___|  ___ _ __ ___ __|  _ \  ___ _ __ __| | | |
-\___ \ / _ \ '__/ _ \ / _` | | | |/ _ \ '__/ _` | |_|
- ___) |  __/ | |  __/| (_| | |_| |  __/ | | (_| |  _
-|____/ \___|_|  \___| \__,_|\____/ \___|_|  \__,_|_| |_|
-```
+Translated into **English, Italian, French, German and Dutch** (with automatic
+fallback to English for anything missing), detected from your browser language
+and switchable on the title screen.
 
 ## Features
 
 - **100% ASCII, full color UI** — a seamless 200×120 open world rendered in
   colored ASCII: deep water, shallows, sands, plains, forest, hills,
-  mountains, swamps, roads and shrine plazas. Fog of war dims what you have
-  only remembered.
-- **Seeded open world** — fBm value-noise biomes, three towns, road network
-  and a shrine, all generated deterministically from a seed string.
-  Same seed, same world: share seeds or replay your own.
-- **Real towns** — plazas ringed by actual houses: a shop, smithy, wizard's
-  tower, tavern and cottages, with walls, `+` doors and road stubs.
-  Shopkeepers keep their trades inside their buildings; villagers wander the
-  square. Towns are sanctuaries: monsters will not follow you in.
+  mountains, swamps, roads, city walls and shrine plazas. Fog of war dims what
+  you have only remembered.
+- **Walled cities** — three towns ringed by solid stone walls with gates where
+  the roads exit. Plazas hold a merchant, blacksmith, wizard, innkeeper and
+  wandering villagers; houses (tavern, shop, smithy, tower, cottages) ring the
+  square with doors to walk in through. Towns are sanctuaries: monsters will
+  not follow you in.
+- **Seeded open world** — fBm value-noise biomes, road network and shrine, all
+  generated deterministically from a seed string. Same seed, same world: share
+  seeds or replay your own.
+- **Trade** — bump an NPC to open their shop: numbers buy, `v` toggles the
+  sell view. Weapons and armor show their stats (and what you currently wear)
+  right in the shop list. The inn heals you for gold. Villagers make small
+  talk.
+- **Readable foes & friends** — foes carry a red aura, friends a green one,
+  you a gold glow; a monster that notices you flares bright red; wounded
+  monsters tint orange then flash red; elites pulse pink and bosses pulse red.
+  The nearest foe's HP bar sits in the status panel so mob health is always
+  readable.
 - **Danger rings** — the world is divided into rings by distance from your
   home town. The further you roam, the stronger the monsters, the better the
-  loot, the darker the nights.
-- **Readable friends & foes** — foes carry a red aura, friends a green one,
-  you a gold glow; a monster that has noticed you flares bright red. Elites
-  pulse pink, bosses pulse red.
-- **Scales to your screen** — the viewport is measured from the character grid
-  and the window size, so a 1920×1080 browser gets a ~131×31 tile map instead
-  of a small fixed card.
-- **NPCs & trade** — bump a merchant, blacksmith or wizard to open their shop
-  (buy with number keys, `v` toggles the sell view). The innkeeper sells you
-  a full heal for gold. Villagers make small talk.
+  loot. Natural HP regeneration is deliberately slow: potions and the inn are
+  how you stay alive.
 - **Save & continue** — one-click save to `localStorage` (plus autosaves every
   30 turns and on page close). Continue your run from the title screen later.
   Permadeath: dying deletes the save.
 - **4 classes** — Warrior, Rogue, Mage, Cleric, each with distinct stats,
-  starting gear and (for Mage/Cleric) spells.
+  starting gear and (for Mage & Cleric) spells.
 - **Leveling & stat training** — kill monsters for XP; each level grants 3 stat
   points you spend on Strength, Dexterity, Intelligence or Vitality.
-- **Harder by design** — elite monsters (bright pink), named bosses
-  (Bonelord, Voidmaw, the Tomb Guardian), slow-but-tanky zombies, ranged
-  casters, scarce early loot and slow HP regen. The far rings kill careless
-  players.
+- **5 languages** — EN / IT / FR / DE / NL with EN fallback; auto-detected and
+  switchable with `L` or clicks on the title screen.
+- **Scales to your screen** — the viewport is measured from the character grid
+  and the window, so a 1920×1080 browser gets a ~131×31 tile map instead of a
+  small fixed card.
 - **Goal** — reach the Star Shrine in the far lands and claim the Star
   Amulet (`*`). Win, then keep roaming in endless mode.
 - **GitHub Pages ready** — pure static files with relative paths.
@@ -77,6 +76,7 @@ so it also runs straight from the filesystem.
 | `t` | Training — spend stat points |
 | `S` / `L` | Save / load |
 | `?` | Help |
+| `L` (title) | Cycle language |
 
 In shops: numbers buy (or sell, in the sell view), `v` toggles views,
 `Esc` leaves. At the inn: `1` rests for gold.
@@ -85,10 +85,9 @@ In shops: numbers buy (or sell, in the sell view), `v` toggles views,
 
 ```
 @ you        * amulet      $ gold         ! potion       ? scroll
-) weapon     [ armor
+) weapon     [ armor       + door / gate
 ~ water      : sand        , grass        Y forest       ^ hills
-A mountains  = swamp       . road         . shrine (purple)
-M merchant   B blacksmith  W wizard       I innkeeper    v villager
+A mountains  = swamp       . road         # city wall
 ```
 
 Monsters: `r` rat, `b` bat, `k` kobold, `g` goblin, `c` cultist, `w` warg,
@@ -115,12 +114,13 @@ as from a custom domain root. No server configuration, no build pipeline.
 index.html      page shell + script order
 style.css       terminal theme, biome & NPC colors
 js/rng.js       seeded PRNG (xmur3 + sfc32), serializable state
+js/i18n.js      translations (en/it/fr/de/nl) + EN fallback
 js/data.js      tuning constants, biomes, classes, monsters, shops
-js/world.js     noise-based open-world generation + FOV / LOS
+js/world.js     noise-based open-world generation + FOV / LOS + city walls
 js/game.js      rules: turns, combat, XP, rings, trading (DOM-free)
 js/save.js      localStorage save/load (base64 fog-of-war), format v2
 js/ui.js        rendering: map viewport, panels, shop overlays
-js/main.js      title screen, input handling, wiring
+js/main.js      title screen, input handling, language switching
 test/smoke.js   headless logic tests (node test/smoke.js)
 ```
 
@@ -133,8 +133,8 @@ node test/smoke.js
 ```
 
 It checks seed determinism, world connectivity (every town and the shrine
-reachable from home across 12 generated worlds), trading and inn economy,
-town sanctuary rules, save round-trips, and runs randomized bot games
+reachable from home, gates in every city wall), trading and inn economy, town
+sanctuary rules, i18n fallback, save round-trips, and runs randomized bot games
 asserting world invariants (nothing inside solids, no stacked entities,
 HP/mana bounds, monsters kept out of towns).
 

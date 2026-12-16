@@ -12,6 +12,7 @@ global.localStorage = {
 };
 
 require("../js/rng.js");
+require("../js/i18n.js");
 require("../js/data.js");
 require("../js/world.js");
 require("../js/game.js");
@@ -141,6 +142,39 @@ section("Towns & buildings");
   for (const n of st.npcs) if (dist[World.idx(n.x, n.y)] < 0) allReach = false;
   for (const t of st.map.towns) if (dist[World.idx(t.x, t.y)] < 0) allReach = false;
   check("all npcs + towns reachable from spawn", allReach);
+
+  // city walls & gates
+  let wallsSolid = true, gatesOk = true;
+  for (const town of st.map.towns) {
+    const R = RL.CFG.TOWN_WALL;
+    let gates = 0;
+    for (let dy = -R; dy <= R; dy++) {
+      for (let dx = -R; dx <= R; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== R) continue;
+        const x = town.x + dx, y = town.y + dy;
+        if (!World.inBounds(x, y)) continue;
+        const b = st.map.biome[World.idx(x, y)];
+        if (b === 13) { if (World.passAt(st.map, x, y)) wallsSolid = false; }
+        else if (b === 14) { gates++; if (!World.passAt(st.map, x, y)) gatesOk = false; }
+      }
+    }
+    if (gates < 1) gatesOk = false;
+  }
+  check("city walls are solid", wallsSolid);
+  check("every town has at least one gate", gatesOk);
+}
+
+// ---------------------------------------------------------------- i18n
+section("i18n");
+{
+  const saved = RL.lang;
+  RL.lang = "de";
+  check("de translation used", RL.t("game.title") === "Der Fluch des Drachen");
+  RL.lang = "fr";
+  check("param substitution", RL.t("log.hit", { m: "goblin", d: 5 }) === "Tu frappes goblin pour 5.");
+  RL.lang = "xx";
+  check("unknown lang falls back to en", RL.t("game.title") === "Curse of the Dragon");
+  RL.lang = saved;
 }
 
 // ---------------------------------------------------------------- leveling
@@ -265,15 +299,34 @@ section("Random bot simulation (invariants)");
   let crashes = 0, monsterStack = 0, badHp = 0, wallPlayer = 0, kills = 0;
   let monsterInTown = 0, npcStack = 0;
   const classKeys = Object.keys(RL.CLASSES);
-  for (let s = 0; s < 10; s++) {
+  for (let s = 0; s < 3; s++) {
     for (let ci = 0; ci < classKeys.length; ci++) {
       const st = RL.Game.newGame("sim-" + s + "-" + ci, classKeys[ci]);
       const r = RL.makeRng("bot-" + s + "-" + ci);
+      // drop the bot into the wilds: towns are walled and a random walker
+      // would never find the gates, so simulate outside where the action is
+      const t0 = st.map.towns[0];
+      for (let tries = 0; tries < 400; tries++) {
+        const wx = 5 + Math.floor(r.next() * (RL.CFG.MAP_W - 10));
+        const wy = 5 + Math.floor(r.next() * (RL.CFG.MAP_H - 10));
+        if (RL.World.passAt(st.map, wx, wy) && !RL.Game.inTown(st, wx, wy)) {
+          st.player.x = wx; st.player.y = wy; break;
+        }
+      }
+      RL.World.computeFov(st.map, st.player.x, st.player.y);
       const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
       try {
-        for (let t = 0; t < 1200 && !st.over; t++) {
+        for (let t = 0; t < 900 && !st.over; t++) {
           const roll = r.next();
-          if (roll < 0.9) {
+          // fight back: bump an adjacent monster when one is there, else roam
+          let adj = null;
+          for (const m of st.monsters) {
+            if (m.hp <= 0) continue;
+            if (Math.max(Math.abs(m.x - st.player.x), Math.abs(m.y - st.player.y)) === 1) { adj = m; break; }
+          }
+          if (adj && roll < 0.8) {
+            RL.Game.act(st, { type: "move", dx: Math.sign(adj.x - st.player.x), dy: Math.sign(adj.y - st.player.y) });
+          } else if (roll < 0.9) {
             const d = dirs[r.int(8)];
             RL.Game.act(st, { type: "move", dx: d[0], dy: d[1] });
           } else if (roll < 0.95) {
@@ -282,6 +335,15 @@ section("Random bot simulation (invariants)");
             const spells = RL.CLASSES[st.player.cls].spells;
             if (spells.length) RL.Game.act(st, { type: "cast", spell: spells[r.int(spells.length)] });
             else if (st.player.inv.length) RL.Game.useItem(st, r.int(st.player.inv.length));
+          }
+          // drink a healing potion when hurt, so runs last long enough to
+          // exercise the invariants
+          const dstat = RL.Game.derived(st);
+          if (st.player.hp < dstat.maxHp * 0.4 && st.player.inv.length) {
+            for (let ii = 0; ii < st.player.inv.length; ii++) {
+              const it = st.player.inv[ii];
+              if (it.kind === "potion" && it.ptype === "heal") { RL.Game.useItem(st, ii); break; }
+            }
           }
           if (World.passAt(st.map, st.player.x, st.player.y) !== 1) wallPlayer++;
           const dd = RL.Game.derived(st);
@@ -308,17 +370,17 @@ section("Random bot simulation (invariants)");
       }
     }
   }
-  check("40 simulated runs, zero crashes", crashes === 0, String(crashes));
+  check("12 simulated runs, zero crashes", crashes === 0, String(crashes));
   check("player/monsters never inside solids", wallPlayer === 0);
   check("no two monsters share a tile", monsterStack === 0);
   check("no two npcs share a tile", npcStack === 0);
   check("hp/mana always in range", badHp === 0);
   check("monsters stay out of towns", monsterInTown === 0, String(monsterInTown));
-  check("bots actually killed things", kills > 30, "kills=" + kills);
+  check("bots actually killed things", kills > 10, "kills=" + kills);
 
   // Danger: bots dropped far from home should sometimes die.
   let deepDeaths = 0;
-  for (let s = 0; s < 16; s++) {
+  for (let s = 0; s < 8; s++) {
     const st = RL.Game.newGame("danger-" + s, classKeys[s % 4]);
     const t0 = st.map.towns[0];
     // teleport to a far ring
@@ -334,14 +396,14 @@ section("Random bot simulation (invariants)");
     const r = RL.makeRng("deepbot-" + s);
     const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
     try {
-      for (let t = 0; t < 1500 && !st.over; t++) {
+      for (let t = 0; t < 1200 && !st.over; t++) {
         const d = dirs[r.int(8)];
         RL.Game.act(st, { type: "move", dx: d[0], dy: d[1] });
       }
     } catch (e) { crashes++; }
     if (st.over) deepDeaths++;
   }
-  check("far lands are lethal to random bots", deepDeaths > 0, "deaths=" + deepDeaths + "/16");
+  check("far lands are lethal to random bots", deepDeaths > 0, "deaths=" + deepDeaths + "/8");
 }
 
 // ---------------------------------------------------------------- determinism

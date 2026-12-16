@@ -68,9 +68,9 @@
     var d = Game.derived(state);
     state.player.hp = d.maxHp;
     state.player.mana = d.maxMana;
-    Game.log(state, "Welcome to the open world, " + cls.name + ". Seed: " + state.seed, "lvl");
-    Game.log(state, "You stand in " + gen.towns[0].name + ". Trade, train, and roam far.", "info");
-    Game.log(state, "The Star Amulet sleeps at a shrine in the distant lands.", "info");
+    Game.log(state, RL.t("log.welcome", { cls: RL.t(cls.name), seed: state.seed }), "lvl");
+    Game.log(state, RL.t("log.townstand", { town: gen.towns[0].name }), "info");
+    Game.log(state, RL.t("log.amuletgoal"), "info");
     return state;
   };
 
@@ -93,8 +93,8 @@
     var p = state.player;
     var town = Game.inTown(state, p.x, p.y);
     if (town) return town.name;
-    if (cheb(p.x, p.y, state.map.shrine.x, state.map.shrine.y) <= 5) return "the Star Shrine";
-    return RL.BIOMES[World.biomeAt(state.map, p.x, p.y)].name;
+    if (cheb(p.x, p.y, state.map.shrine.x, state.map.shrine.y) <= 5) return RL.t("bio.shrine");
+    return RL.t(RL.BIOMES[World.biomeAt(state.map, p.x, p.y)].name);
   };
 
   function occupied(state, x, y) {
@@ -193,12 +193,13 @@
         if (!World.passAt(state.map, nx, ny)) { nx = town.x; ny = town.y + si - 1; }
         state.npcs.push({
           id: state.nextId++, kind: kind, town: ti, x: nx, y: ny,
-          name: { merchant: "merchant", smith: "blacksmith", wizard: "wizard", inn: "innkeeper", villager: "villager" }[kind],
+          name: kind === "villager" ? "npc.villager" : kind === "inn" ? "npc.inn" : "log." + kind,
         });
       }
-      // villagers: deterministic expanding-ring scan for free plaza tiles
+      // villagers: deterministic expanding-ring scan for free plaza tiles,
+      // starting a few tiles out so they never spawn on the player's nose
       var placedV = 0;
-      for (var ring = 0; ring <= 8 && placedV < 6; ring++) {
+      for (var ring = 3; ring <= 8 && placedV < 6; ring++) {
         for (var ox = -ring; ox <= ring && placedV < 6; ox++) {
           for (var oy = -ring; oy <= ring && placedV < 6; oy++) {
             if (Math.max(Math.abs(ox), Math.abs(oy)) !== ring) continue;
@@ -307,12 +308,11 @@
   function potionItem(rng) {
     var roll = rng.next();
     var pt = roll < 0.6 ? "heal" : roll < 0.9 ? "mana" : "boon";
-    var names = { heal: "Healing Potion", mana: "Potion of Mana", boon: "Brew of Boons" };
-    return { kind: "potion", ptype: pt, name: names[pt] };
+    return { kind: "potion", ptype: pt, nameKey: "item." + pt };
   }
   function scrollItem(rng) {
     var st = rng.pick(RL.SCROLL_TYPES);
-    return { kind: "scroll", sid: st.id, name: st.name };
+    return { kind: "scroll", sid: st.id, nameKey: "item.scroll." + st.id };
   }
   function weaponItem(rng, ring) {
     var maxTier = RL.WEAPON_PREFIX.length - 1;
@@ -351,14 +351,14 @@
     var stock = [];
     for (var i = 0; i < 2; i++) {
       var p = potionItem(rng);
-      if (p.ptype !== "heal") { p = { kind: "potion", ptype: "heal", name: "Healing Potion" }; }
+      if (p.ptype !== "heal") { p = { kind: "potion", ptype: "heal", nameKey: "item.heal" }; }
       p.price = RL.ITEM_VALUE.heal;
       stock.push(p);
     }
-    var mp = { kind: "potion", ptype: "mana", name: "Potion of Mana", price: RL.ITEM_VALUE.mana };
+    var mp = { kind: "potion", ptype: "mana", nameKey: "item.mana", price: RL.ITEM_VALUE.mana };
     stock.push(mp);
-    stock.push({ kind: "scroll", sid: "mapping", name: "Scroll of Mapping", price: RL.ITEM_VALUE.mapping });
-    stock.push({ kind: "scroll", sid: "teleport", name: "Scroll of Teleportation", price: RL.ITEM_VALUE.teleport });
+    stock.push({ kind: "scroll", sid: "mapping", nameKey: "item.scroll.mapping", price: RL.ITEM_VALUE.mapping });
+    stock.push({ kind: "scroll", sid: "teleport", nameKey: "item.scroll.teleport", price: RL.ITEM_VALUE.teleport });
     var ar = armorItem(rng, 0);
     ar.price = Game.itemValue(ar);
     stock.push(ar);
@@ -373,10 +373,10 @@
   }
   function wizardStock(rng, tier) {
     return [
-      { kind: "potion", ptype: "mana", name: "Potion of Mana", price: RL.ITEM_VALUE.mana },
-      { kind: "potion", ptype: "boon", name: "Brew of Boons", price: RL.ITEM_VALUE.boon },
-      { kind: "scroll", sid: "fireball", name: "Scroll of Fireballs", price: RL.ITEM_VALUE.fireball },
-      { kind: "scroll", sid: "teleport", name: "Scroll of Teleportation", price: RL.ITEM_VALUE.teleport },
+      { kind: "potion", ptype: "mana", nameKey: "item.mana", price: RL.ITEM_VALUE.mana },
+      { kind: "potion", ptype: "boon", nameKey: "item.boon", price: RL.ITEM_VALUE.boon },
+      { kind: "scroll", sid: "fireball", nameKey: "item.scroll.fireball", price: RL.ITEM_VALUE.fireball },
+      { kind: "scroll", sid: "teleport", nameKey: "item.scroll.teleport", price: RL.ITEM_VALUE.teleport },
       priceItem(rng, "weapon", tier),
     ];
   }
@@ -395,7 +395,7 @@
     var it = shop.stock[stockIdx];
     if (!it) return false;
     if (state.player.gold < it.price) {
-      Game.log(state, "You cannot afford the " + it.name + ".", "dim");
+      Game.log(state, RL.t("log.cannotafford", { name: itemName(it) }), "dim");
       return false;
     }
     state.player.gold -= it.price;
@@ -404,7 +404,7 @@
     for (var k in it) copy[k] = it[k];
     delete copy.price;
     state.player.inv.push(copy);
-    Game.log(state, "Bought " + it.name + " for " + it.price + " gold.", "loot");
+    Game.log(state, RL.t("log.bought", { name: itemName(it), p: it.price }), "loot");
     return true;
   };
 
@@ -418,7 +418,7 @@
     for (var k in it) copy[k] = it[k];
     copy.price = Game.itemValue(it);
     shop.stock.push(copy);
-    Game.log(state, "Sold " + it.name + " for " + price + " gold.", "loot");
+    Game.log(state, RL.t("log.sold", { name: itemName(it), p: price }), "loot");
     return true;
   };
 
@@ -426,14 +426,14 @@
     var p = state.player;
     var cost = 10 + p.level * 4 + Game.ringAt(state, p.x, p.y) * 4;
     if (p.gold < cost) {
-      Game.log(state, "The innkeeper shakes her head. Rest costs " + cost + " gold.", "dim");
+      Game.log(state, RL.t("log.innpoor", { c: cost }), "dim");
       return false;
     }
     p.gold -= cost;
     var d = Game.derived(state);
     p.hp = d.maxHp;
     p.mana = d.maxMana;
-    Game.log(state, "You sleep soundly at the inn. Fully rested. (-" + cost + " gold)", "good");
+    Game.log(state, RL.t("log.innrest", { c: cost }), "good");
     return true;
   };
 
@@ -464,11 +464,16 @@
 
   Game.monsterName = function (mob) {
     var def = RL.MONSTERS[mob.type];
-    return (mob.elite ? "elite " : "") + def.name;
+    return (mob.elite ? RL.t("elite.word") + " " : "") + RL.t(def.name);
   };
 
+  /* Display name for an inventory/ground item (i18n-aware). */
+  function itemName(it) {
+    return it.nameKey ? RL.t(it.nameKey) : it.name;
+  }
+  Game.itemName = itemName;
+
   function monsterAt(state, x, y) {
-    if (state._occ) return state._occ[x + "," + y] || null;
     for (var i = 0; i < state.monsters.length; i++) {
       var m = state.monsters[i];
       if (m.hp > 0 && m.x === x && m.y === y) return m;
@@ -476,18 +481,6 @@
     return null;
   }
   Game.monsterAt = monsterAt;
-
-  /* Occupancy hash of live monsters, rebuilt at the start of each monster
-     phase and kept fresh as monsters move or die. Turns monster-turn costs
-     from O(n^2) linear scans into O(n) hash lookups. */
-  function rebuildOcc(state) {
-    var occ = {};
-    for (var i = 0; i < state.monsters.length; i++) {
-      var m = state.monsters[i];
-      if (m.hp > 0) occ[m.x + "," + m.y] = m;
-    }
-    state._occ = occ;
-  }
 
   function npcAt(state, x, y) {
     for (var i = 0; i < state.npcs.length; i++) {
@@ -510,12 +503,12 @@
   function removeMonster(state, mob) {
     var i = state.monsters.indexOf(mob);
     if (i !== -1) state.monsters.splice(i, 1);
-    if (state._occ) delete state._occ[mob.x + "," + mob.y];
   }
 
   function killMonster(state, mob, lead) {
     var name = Game.monsterName(mob);
-    Game.log(state, (lead ? lead + " the " + name : "You kill the " + name) + "! (+" + mob.xp + " xp)", "kill");
+    Game.log(state, lead ? RL.t("log.killLead", { lead: RL.t(lead), m: name, x: mob.xp })
+        : RL.t("log.kill", { m: name, x: mob.xp }), "kill");
     state.player.kills++;
     removeMonster(state, mob);
     Game.gainXp(state, mob.xp);
@@ -533,7 +526,7 @@
       var d = Game.derived(state);
       p.hp = Math.min(d.maxHp, p.hp + Math.ceil(d.maxHp * 0.4));
       p.mana = Math.min(d.maxMana, p.mana + 5);
-      Game.log(state, "*** LEVEL UP! You are now level " + p.level + ". +3 stat points (press T to train) ***", "lvl");
+      Game.log(state, RL.t("log.levelup", { lv: p.level }), "lvl");
       need = RL.xpNeeded(p.level);
     }
   };
@@ -546,7 +539,7 @@
     var d = Game.derived(state);
     p.hp = Math.min(p.hp, d.maxHp);
     p.mana = Math.min(p.mana, d.maxMana);
-    Game.log(state, "Your " + Game.STAT_NAMES[stat] + " rises to " + p[stat] + ".", "good");
+    Game.log(state, RL.t("log.statup", { stat: RL.t("stat." + stat), v: p[stat] }), "good");
     return true;
   };
 
@@ -570,7 +563,7 @@
         if (p.weapon) dropItem(state, p.weapon, p.x, p.y);
         p.weapon = { name: item.name, dmg: item.dmg.slice() };
         removeFromInv(state, item);
-        Game.log(state, "You equip the " + item.name + ".", "loot");
+        Game.log(state, RL.t("log.equip", { name: itemName(item) }), "loot");
         return true;
       }
     } else if (item.kind === "armor") {
@@ -578,7 +571,7 @@
         if (p.armor) dropItem(state, p.armor, p.x, p.y);
         p.armor = { name: item.name, def: item.def };
         removeFromInv(state, item);
-        Game.log(state, "You equip the " + item.name + ".", "loot");
+        Game.log(state, RL.t("log.equip", { name: itemName(item) }), "loot");
         return true;
       }
     }
@@ -593,18 +586,18 @@
         var amt = it.amount;
         if (state.player.cls === "rogue") amt = Math.ceil(amt * 1.5);
         state.player.gold += amt;
-        Game.log(state, "You pick up " + amt + " gold.", "loot");
+        Game.log(state, RL.t("log.pickgold", { n: amt }), "loot");
         state.items.splice(i, 1);
       } else if (it.kind === "amulet") {
         state.items.splice(i, 1);
         state.player.amuletTaken = true;
         state.player.victory = true;
-        Game.log(state, "You take up the STAR AMULET! The world tremors. YOU HAVE WON!", "lvl");
+        Game.log(state, RL.t("log.amulet"), "lvl");
         state._victoryMoment = true;
       } else {
         state.items.splice(i, 1);
         state.player.inv.push(it);
-        Game.log(state, "You pick up " + it.name + ".", "loot");
+        Game.log(state, RL.t("log.pickup", { name: itemName(it) }), "loot");
         tryAutoEquip(state, it);
       }
     }
@@ -625,7 +618,7 @@
         : { name: it.name, def: it.def };
       removeFromInv(state, it);
       if (old) p.inv.push(old);
-      Game.log(state, "You equip the " + it.name + ".", "loot");
+      Game.log(state, RL.t("log.equip", { name: itemName(it) }), "loot");
       return false; // free action
     }
 
@@ -633,16 +626,16 @@
       if (it.ptype === "heal") {
         var amt = Math.floor(d.maxHp * 0.35) + 8;
         p.hp = Math.min(d.maxHp, p.hp + amt);
-        Game.log(state, "You drink the healing potion. (+" + amt + " HP)", "good");
+        Game.log(state, RL.t("log.potionheal", { h: amt }), "good");
       } else if (it.ptype === "mana") {
         p.mana = d.maxMana;
-        Game.log(state, "You drink the blue potion. Mana fully restored.", "good");
+        Game.log(state, RL.t("log.potionmana"), "good");
       } else {
         var stat = Game.STATS[rng.int(4)];
         p[stat]++;
         var d2 = Game.derived(state);
         p.hp = Math.min(p.hp, d2.maxHp);
-        Game.log(state, "The brew tingles... your " + Game.STAT_NAMES[stat] + " rises to " + p[stat] + "!", "lvl");
+        Game.log(state, RL.t("log.boon", { stat: RL.t("stat." + stat), v: p[stat] }), "lvl");
       }
       p.inv.splice(invIndex, 1);
       return true;
@@ -659,24 +652,24 @@
         }
         if (pos) {
           p.x = pos.x; p.y = pos.y;
-          Game.log(state, "A whirl of forces tears you across the world!", "spell");
+          Game.log(state, RL.t("log.teleport"), "spell");
         } else {
-          Game.log(state, "The scroll fizzles.", "dim");
+          Game.log(state, RL.t("log.fizzle"), "dim");
         }
       } else if (it.sid === "mapping") {
         state.map.explored.fill(1);
-        Game.log(state, "The shape of the land is burned into your mind.", "spell");
+        Game.log(state, RL.t("log.mapping"), "spell");
       } else if (it.sid === "fireball") {
         var dmg = 12 + 3 * Game.ringAt(state, p.x, p.y);
-        Game.log(state, "You read the scroll — fire erupts around visible foes!", "spell");
+        Game.log(state, RL.t("log.fireballcast"), "spell");
         var victims = state.monsters.slice();
         for (var v = 0; v < victims.length; v++) {
           var m = victims[v];
           if (!state.map.visible[World.idx(m.x, m.y)]) continue;
           m.hp -= dmg;
           m.aggro = true;
-          if (m.hp <= 0) killMonster(state, m, "The fireballs consume");
-          else Game.log(state, "The " + Game.monsterName(m) + " burns for " + dmg + ".", "hit");
+          if (m.hp <= 0) killMonster(state, m, "lead.fireballs");
+          else Game.log(state, RL.t("log.mobburn", { m: Game.monsterName(m), d: dmg }), "hit");
         }
       }
       p.inv.splice(invIndex, 1);
@@ -690,7 +683,7 @@
     var rng = state.rng;
     var d = Game.derived(state);
     if (!rng.chance(Game.hitChance(state, mob))) {
-      Game.log(state, "Your attack misses the " + Game.monsterName(mob) + ".", "dim");
+      Game.log(state, RL.t("log.miss", { m: Game.monsterName(mob) }), "dim");
       return;
     }
     var dmg = rng.range(d.melee[0], d.melee[1]);
@@ -699,9 +692,10 @@
     mob.hp -= dmg;
     mob.aggro = true;
     if (mob.hp <= 0) {
-      killMonster(state, mob, crit ? "CRITICAL! You smash" : "You slay");
+      killMonster(state, mob, crit ? "lead.smash" : "lead.slay");
     } else {
-      Game.log(state, (crit ? "CRITICAL! " : "") + "You hit the " + Game.monsterName(mob) + " for " + dmg + ".", "hit");
+      Game.log(state, crit ? RL.t("log.critHit", { m: Game.monsterName(mob), d: dmg })
+        : RL.t("log.hit", { m: Game.monsterName(mob), d: dmg }), "hit");
     }
   }
 
@@ -712,7 +706,7 @@
     var p = state.player;
     var rng = state.rng;
     if (p.mana < sp.cost) {
-      Game.log(state, "You do not have enough mana for " + sp.name + ".", "dim");
+      Game.log(state, RL.t("log.nomana", { spell: RL.t(sp.name) }), "dim");
       return false;
     }
 
@@ -722,7 +716,7 @@
       var maxHp = Game.derived(state).maxHp;
       var healed = Math.min(maxHp - p.hp, amt);
       p.hp += healed;
-      Game.log(state, "You channel life force. (+" + healed + " HP)", "good");
+      Game.log(state, RL.t("log.heal", { h: healed }), "good");
       return true;
     }
 
@@ -734,7 +728,7 @@
         if (dd <= sp.range && dd < bestD) { bestD = dd; target = m; }
       }
       if (!target) {
-        Game.log(state, "Nothing adjacent to smite.", "dim");
+        Game.log(state, RL.t("log.nosmite"), "dim");
         return false;
       }
       p.mana -= sp.cost;
@@ -742,8 +736,8 @@
       var dmg = rng.range(d.melee[0], d.melee[1]) + p.int;
       target.hp -= dmg;
       target.aggro = true;
-      if (target.hp <= 0) killMonster(state, target, "Holy light engulfs");
-      else Game.log(state, "You smite the " + Game.monsterName(target) + " for " + dmg + "!", "spell");
+      if (target.hp <= 0) killMonster(state, target, "lead.holy");
+      else Game.log(state, RL.t("log.smite", { m: Game.monsterName(target), d: dmg }), "spell");
       return true;
     }
 
@@ -758,15 +752,15 @@
         if (dist < bestDist) { bestDist = dist; best = mm; }
       }
       if (!best) {
-        Game.log(state, "No target in sight.", "dim");
+        Game.log(state, RL.t("log.notarget"), "dim");
         return false;
       }
       p.mana -= sp.cost;
       var fdmg = 4 + p.int + rng.range(0, 3);
       best.hp -= fdmg;
       best.aggro = true;
-      if (best.hp <= 0) killMonster(state, best, "Your fire bolt incinerates");
-      else Game.log(state, "Your fire bolt scorches the " + Game.monsterName(best) + " for " + fdmg + ".", "spell");
+      if (best.hp <= 0) killMonster(state, best, "lead.firebolt");
+      else Game.log(state, RL.t("log.firebolt", { m: Game.monsterName(best), d: fdmg }), "spell");
       return true;
     }
     return false;
@@ -777,16 +771,16 @@
     var rng = state.rng, p = state.player;
     var d = Game.derived(state);
     if (rng.chance(d.dodge)) {
-      Game.log(state, "The " + Game.monsterName(m) + " misses you.", "dim");
+      Game.log(state, RL.t("log.mobmiss", { m: Game.monsterName(m) }), "dim");
       return;
     }
     var dmg = Math.max(1, rng.range(m.dmg[0], m.dmg[1]) - d.def);
     p.hp -= dmg;
-    Game.log(state, "The " + Game.monsterName(m) + " hits you for " + dmg + ".", "hurt");
+    Game.log(state, RL.t("log.mobhit", { m: Game.monsterName(m), d: dmg }), "hurt");
     if (p.hp <= 0) {
       p.hp = 0;
       state.over = true;
-      Game.log(state, "You have died. The wilds claim another soul.", "death");
+      Game.log(state, RL.t("log.died"), "death");
     }
   }
 
@@ -794,17 +788,17 @@
     var rng = state.rng, p = state.player;
     var d = Game.derived(state);
     if (rng.chance(d.dodge)) {
-      Game.log(state, "You dodge the bolt from the " + Game.monsterName(m) + ".", "dim");
+      Game.log(state, RL.t("log.dodgebolt", { m: Game.monsterName(m) }), "dim");
       return;
     }
     var reduction = Math.floor(d.def / 2);
     var dmg = Math.max(1, rng.range(m.dmg[0], m.dmg[1]) - reduction);
     p.hp -= dmg;
-    Game.log(state, "The " + Game.monsterName(m) + " cracks you with a bolt for " + dmg + ".", "hurt");
+    Game.log(state, RL.t("log.mobbolt", { m: Game.monsterName(m), d: dmg }), "hurt");
     if (p.hp <= 0) {
       p.hp = 0;
       state.over = true;
-      Game.log(state, "You have died. The wilds claim another soul.", "death");
+      Game.log(state, RL.t("log.died"), "death");
     }
   }
 
@@ -819,11 +813,7 @@
       var cost = cheb(nx, ny, tx, ty);
       if (cost < bestCost) { bestCost = cost; bestDir = DIRS8[i]; }
     }
-    if (bestDir) {
-      if (state._occ) delete state._occ[m.x + "," + m.y];
-      m.x += bestDir[0]; m.y += bestDir[1];
-      if (state._occ) state._occ[m.x + "," + m.y] = m;
-    }
+    if (bestDir) { m.x += bestDir[0]; m.y += bestDir[1]; }
   }
 
   function wander(state, m, homeTown, homeR, allowTown, trackOcc) {
@@ -838,26 +828,38 @@
       var t = state.map.towns[homeTown];
       if (cheb(nx, ny, t.x, t.y) > homeR) return;
     }
-    if (trackOcc && state._occ) {
-      if (state._occ[m.x + "," + m.y] === m) delete state._occ[m.x + "," + m.y];
-    }
     m.x = nx; m.y = ny;
-    if (trackOcc && state._occ) state._occ[m.x + "," + m.y] = m;
   }
 
   function npcTurns(state) {
+    var p = state.player;
     for (var i = 0; i < state.npcs.length; i++) {
       var n = state.npcs[i];
       if (n.kind !== "villager") continue;
+      // villagers actively step out of the player's way: they never block
+      if (cheb(n.x, n.y, p.x, p.y) <= 1) {
+        var bestD = -1, bestDir = null;
+        var home = state.map.towns[n.town];
+        for (var d = 0; d < DIRS8.length; d++) {
+          var nx = n.x + DIRS8[d][0], ny = n.y + DIRS8[d][1];
+          if (!World.passAt(state.map, nx, ny)) continue;
+          if (monsterAt(state, nx, ny)) continue;
+          if (npcAt(state, nx, ny)) continue;
+          if (cheb(nx, ny, home.x, home.y) > 9) continue;
+          var dd = cheb(nx, ny, p.x, p.y);
+          if (dd > bestD) { bestD = dd; bestDir = DIRS8[d]; }
+        }
+        if (bestDir) { n.x += bestDir[0]; n.y += bestDir[1]; }
+        continue;
+      }
       if (!state.rng.chance(0.3)) continue;
-      wander(state, n, n.town, 8, true, false);
+      wander(state, n, n.town, 9, true, false);
     }
   }
 
   function monsterTurns(state) {
     var p = state.player;
     var playerSafe = !!Game.inTown(state, p.x, p.y);
-    rebuildOcc(state);
     for (var i = 0; i < state.monsters.length; i++) {
       var m = state.monsters[i];
       if (m.hp <= 0) continue;
@@ -883,20 +885,21 @@
   // ---------------------------------------------------------------- talk / shops
   function talkTo(state, npc) {
     if (npc.kind === "villager") {
-      Game.log(state, npc.name + ": \"" + RL.VILLAGER_LINES[state.rng.int(RL.VILLAGER_LINES.length)] + "\"", "npc");
+      Game.log(state, RL.t("log.villager", { name: RL.t(npc.name),
+          line: RL.t("vil." + state.rng.int(RL.VILLAGER_LINES.length)) }), "npc");
       return;
     }
     if (npc.kind === "inn") {
       state._pendingShop = { type: "inn", npc: npc };
-      Game.log(state, "You approach the innkeeper.", "npc");
+      Game.log(state, RL.t("log.npcinn"), "npc");
       return;
     }
     // find this npc's shop
     for (var i = 0; i < state.shops.length; i++) {
       if (state.shops[i].kind === npc.kind && state.shops[i].town === npc.town) {
         state._pendingShop = { type: "shop", shop: state.shops[i], npc: npc };
-        var title = { merchant: "merchant", smith: "blacksmith", wizard: "wizard" }[npc.kind];
-        Game.log(state, "You approach the " + title + " of " + state.map.towns[npc.town].name + ".", "npc");
+        var title = "log." + npc.kind;
+        Game.log(state, RL.t("log.npcshop", { title: RL.t(title), town: state.map.towns[npc.town].name }), "npc");
         return;
       }
     }
@@ -917,14 +920,14 @@
     p.x = nx; p.y = ny;
     var nowTown = Game.inTown(state, nx, ny);
     if (nowTown && nowTown !== wasTown) {
-      Game.log(state, "You enter " + nowTown.name + ".", "npc");
+      Game.log(state, RL.t("log.entertown", { town: nowTown.name }), "npc");
     }
     if (World.biomeAt(state.map, nx, ny) === 11) {
       var bld = buildingAt(state, nx, ny);
       var tag = bld ? bld.town + ":" + bld.name : "interior";
       if (state._lastBuilding !== tag) {
         state._lastBuilding = tag;
-        if (bld) Game.log(state, "You step into the " + bld.name + ".", "npc");
+        if (bld) Game.log(state, RL.t("log.stepinto", { bld: RL.t(bld.name) }), "npc");
       }
     } else {
       state._lastBuilding = null;
@@ -937,7 +940,7 @@
     var p = state.player;
     state.turn++;
     var d = Game.derived(state);
-    var hpEvery = p.vit >= 15 ? 6 : 8;
+    var hpEvery = p.vit >= 15 ? 10 : 16;
     if (state.turn % hpEvery === 0 && p.hp < d.maxHp) p.hp++;
     if (d.maxMana > 0 && state.turn % 3 === 0 && p.mana < d.maxMana) p.mana++;
     monsterTurns(state);

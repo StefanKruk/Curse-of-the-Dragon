@@ -3,6 +3,7 @@
   "use strict";
   var RL = (window.RL = window.RL || {});
   var CFG = RL.CFG;
+  function t(k, p) { return RL.t(k, p); }
 
   var state = null;
   var mode = "title"; // "title" | "game"
@@ -12,12 +13,26 @@
   // ------------------------------------------------------------ title banner
   // Tiny 5-row block font (each glyph 7 cols) so the banner is always aligned.
   var FONT = {
-    S: [" ____ ", "/ ___|", "\\___ \\", " ___) |", "|____/ "],
-    E: [" _____ ", "| ____|", "|  _|  ", "| |___ ", "|_____|"],
+    A: ["   _   ", "  / \\  ", " / _ \\ ", "/ ___ \\", "/_/ \\_/\\"],
+    C: [" ____  ", " / ___|", "| |    ", "| |___ ", " \\____|"],
     D: [" ____  ", "|  _ \\ ", "| | | |", "| |_| |", "|____/ "],
-    P: [" ____  ", "|  _ \\ ", "| |_) |", "|  __/ ", "|_|    "],
-    T: [" _____ ", "|_   _|", "  | |  ", "  | |  ", "  |_|  "],
+    E: [" _____ ", "| ____|", "|  _|  ", "| |___ ", "|_____|"],
+    F: [" _____ ", "|  ___|", "| |_   ", "|  _|  ", "|_|    "],
+    G: [" ____  ", "/ ___|", "| |  _ ", "| |_| |", " \\____|"],
     H: [" _   _ ", "| | | |", "| |_| |", "|  _  |", "|_| |_|"],
+    I: [" _____ ", "|_   _|", "   |   ", "   |   ", " _____ "],
+    K: [" _  __ ", "| |/ / ", "| ' /  ", "| . \\  ", "|_|\\_\\ "],
+    L: [" _     ", "| |    ", "| |    ", "| |___ ", "|_____|"],
+    M: [" _   _ ", "| \\ / |", "|  |  |", "|  |  |", "|  |  |"],
+    N: [" _   _ ", "| \\ | |", "|  \\| |", "| |\\  |", "|_| \\_|"],
+    O: [" ____  ", "/ _ \\  ", "| | | |", "| |_| |", " \\___/ "],
+    R: [" ____  ", "|  _ \\ ", "| |_) |", "|  _ < ", "|_| \\_\\"],
+    S: [" ____ ", "/ ___|", "\\___ \\", " ___) |", "|____/ "],
+    T: [" _____ ", "|_   _|", "  | |  ", "  | |  ", "  |_|  "],
+    U: [" _   _ ", "| | | |", "| | | |", "| |_| |", " \\___/ "],
+    V: [" _   _ ", " \\   / ", "  \\ /  ", "   V   ", "       "],
+    Z: [" _____ ", "|__  / ", "  / /  ", " / /_  ", "/____| "],
+    "É": ["  __   ", " _____ ", "|  _|  ", "| |___ ", "|_____|"],
   };
 
   function renderBanner(text) {
@@ -37,7 +52,6 @@
         rows[r] += line;
       }
     }
-    // trim trailing spaces per row
     for (var rr = 0; rr < 5; rr++) rows[rr] = rows[rr].replace(/\s+$/, "");
     return rows.join("\n");
   }
@@ -55,9 +69,9 @@
       var sel = k === selectedClass;
       html += '<div class="class-row' + (sel ? " sel" : "") + '" data-cls="' + k + '">' +
         (sel ? "&gt; " : "&nbsp;&nbsp;") +
-        pad(c.name, 9) +
-        "STR " + pad2(c.str) + "  DEX " + pad2(c.dex) +
-        "  INT " + pad2(c.int) + "  VIT " + pad2(c.vit) +
+        pad(t(c.name), 9) +
+        t("stat.str") + " " + pad2(c.str) + "  " + t("stat.dex") + " " + pad2(c.dex) +
+        "  " + t("stat.int") + " " + pad2(c.int) + "  " + t("stat.vit") + " " + pad2(c.vit) +
         "</div>";
     }
     els.classList.innerHTML = html;
@@ -74,36 +88,64 @@
   function renderClassDesc() {
     var c = RL.CLASSES[selectedClass];
     var spells = c.spells.length
-      ? "Spells: " + c.spells.map(function (s) { return RL.SPELLS[s].name; }).join(", ")
-      : "Spells: none (bump-and-smash)";
-    els.classDesc.textContent = c.desc + "\n\n" + spells;
+      ? t("cls.spells") + ": " + c.spells.map(function (s) { return t(RL.SPELLS[s].name); }).join(", ")
+      : t("cls.nospells");
+    els.classDesc.textContent = t(c.desc) + "\n\n" + spells;
+  }
+
+  function renderLangRow() {
+    var html = pad(t("title.lang"), 10) + ": ";
+    for (var i = 0; i < RL.LANGS.length; i++) {
+      var L = RL.LANGS[i];
+      html += '<span class="lang-opt' + (L === RL.lang ? " sel" : "") + '" data-lang="' + L + '">' +
+        RL.langName(L) + "</span>" + (i < RL.LANGS.length - 1 ? " " : "");
+    }
+    html += '  <span class="c-dim">[L]</span>';
+    els.langRow.innerHTML = html;
+    var opts = els.langRow.querySelectorAll(".lang-opt");
+    for (var j = 0; j < opts.length; j++) {
+      opts[j].addEventListener("click", function () {
+        RL.setLang(this.getAttribute("data-lang"));
+        refreshTitle();
+      });
+    }
+  }
+
+  function cycleLang() {
+    var i = RL.LANGS.indexOf(RL.lang);
+    RL.setLang(RL.LANGS[(i + 1) % RL.LANGS.length]);
+    refreshTitle();
   }
 
   function refreshContinue() {
     var info = RL.Save.info();
     if (!info) {
-      els.btnContinue.innerHTML = '<span class="c-dim">[C]  No saved run found</span>';
+      els.btnContinue.innerHTML = '<span class="c-dim">' + t("title.nosave") + "</span>";
       els.btnContinue.classList.add("disabled");
     } else if (info.incompatible) {
-      els.btnContinue.innerHTML = '<span class="c-dim">[C]  Saved run is from an incompatible version</span>';
+      els.btnContinue.innerHTML = '<span class="c-dim">' + t("title.badsave") + "</span>";
       els.btnContinue.classList.add("disabled");
     } else {
-      els.btnContinue.innerHTML =
-        '[C]  Continue: <span class="c-gold">' + RL.CLASSES[info.cls].name + " Lv" + info.level +
-        "</span>, depth " + info.depth + ", turn " + info.turn +
-        ' <span class="c-dim">(seed: ' + info.seed + ")</span>";
+      els.btnContinue.innerHTML = t("title.continue", {
+        cls: t(RL.CLASSES[info.cls].name), lv: info.level,
+        region: info.region, turn: info.turn, seed: info.seed,
+      });
       els.btnContinue.classList.remove("disabled");
     }
   }
 
   function refreshTitle() {
-    els.titleArt.textContent = renderBanner("SEEDED DEEP");
-    els.titleTag.textContent =
-      "       an open-world ASCII roguelike — three towns, five rings, one amulet";
-    els.titleFoot.textContent =
-      "up/down or 1-4: choose class   ·   enter: begin   ·   C: continue   ·   R: reroll seed";
+    document.documentElement.lang = RL.lang;
+    els.titleArt.textContent = renderBanner(t("title.line1")) + "\n" + renderBanner(t("title.line2"));
+    els.titleTag.textContent = t("title.tag");
+    els.seedLabel.textContent = t("title.seed");
+    els.seedReroll.textContent = t("title.reroll");
+    els.classLabel.textContent = t("title.class");
+    els.btnStart.textContent = t("title.new");
+    els.titleFoot.textContent = t("title.foot");
     renderClassList();
     renderClassDesc();
+    renderLangRow();
     refreshContinue();
   }
 
@@ -135,7 +177,6 @@
   function doContinue() {
     var loaded = RL.Save.read();
     if (!loaded) {
-      // back on title: show why
       if (mode === "title") refreshContinue();
       return;
     }
@@ -145,9 +186,9 @@
 
   function doManualSave() {
     if (RL.Save.write(state)) {
-      RL.Game.log(state, "Game saved. You can close this tab and continue later.", "good");
+      RL.Game.log(state, t("log.saved"), "good");
     } else {
-      RL.Game.log(state, "Saving failed (storage unavailable?).", "death");
+      RL.Game.log(state, t("log.savefail"), "death");
     }
     RL.UI.renderAll(state);
   }
@@ -161,9 +202,9 @@
     }
     if (state._needSave) {
       state._needSave = false;
-      if (RL.Save.write(state)) RL.Game.log(state, "(auto-saved)", "dim");
+      if (RL.Save.write(state)) RL.Game.log(state, t("log.autosaved"), "dim");
     } else if (state.turn > 0 && state.turn % CFG.AUTOSAVE_EVERY === 0) {
-      if (RL.Save.write(state)) RL.Game.log(state, "(auto-saved)", "dim");
+      if (RL.Save.write(state)) RL.Game.log(state, t("log.autosaved"), "dim");
     }
     if (state._victoryMoment) {
       state._victoryMoment = false;
@@ -236,6 +277,7 @@
         return;
       }
       if (key === "r" || key === "R") { els.seedInput.value = RL.randomSeed(); return; }
+      if (key === "l" || key === "L") { cycleLang(); return; }
       return;
     }
 
@@ -275,7 +317,7 @@
       e.preventDefault();
       var info = RL.Save.info();
       if (!info || info.incompatible) {
-        RL.Game.log(state, "No compatible save found.", "dim");
+        RL.Game.log(state, t("title.nosave"), "dim");
         RL.UI.renderAll(state);
       } else {
         RL.UI.showOverlay("confirm-load", { info: info });
@@ -364,8 +406,11 @@
     els.titleTag = document.getElementById("title-tag");
     els.titleFoot = document.getElementById("title-foot");
     els.seedInput = document.getElementById("seed-input");
+    els.seedLabel = document.getElementById("seed-label");
     els.classList = document.getElementById("class-list");
+    els.classLabel = document.getElementById("class-label");
     els.classDesc = document.getElementById("class-desc");
+    els.langRow = document.getElementById("lang-row");
     els.btnStart = document.getElementById("btn-start");
     els.btnContinue = document.getElementById("btn-continue");
     els.seedReroll = document.getElementById("seed-reroll");

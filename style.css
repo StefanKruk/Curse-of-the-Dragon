@@ -225,6 +225,19 @@ pre {
 .c-house-floor { color: #6e4b2e; }
 .c-door        { color: #e8c37e; }
 
+/* city walls & gates */
+.c-citywall    { color: #8b97a8; }
+.c-gate        { color: #e8c37e; font-weight: bold; }
+
+/* monster hurt tints (HP readability) */
+.m-hurt        { color: #ff8c42; }
+.m-crit        { color: #ff3b3b; font-weight: bold; animation: pulse 0.9s infinite; }
+
+/* language selector on title */
+.lang-opt { cursor: pointer; padding: 0 2px; }
+.lang-opt:hover { background: #161c2a; }
+.lang-opt.sel { color: var(--gold); font-weight: bold; }
+
 /* items */
 .c-gold-item { color: #e5c07b; }
 .c-heal      { color: #98c379; }
@@ -271,8 +284,8 @@ pre {
 
 /* shrink to fit smaller windows */
 @media (max-width: 1020px) {
-  body { font-size: 12px; min-width: 640px; }
+  body { font-size: 12px; min-width: 480px; }
 }
 @media (max-width: 700px) {
-  body { font-size: 10px; }
+  body { font-size: 10px; min-width: 400px; }
 }

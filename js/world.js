@@ -171,10 +171,10 @@
     // Houses ring each plaza: walls, a door facing the square, and a road
     // stub linking the door back to the plaza. Required kinds come first.
     var buildings = [];
-    var HOUSE_NAMES = ["cottage", "house", "longhouse", "crook shed"];
+    var HOUSE_KEYS = ["bld.cottage", "bld.house", "bld.longhouse", "bld.shed"];
     var REQUIRED_KINDS = ["shop", "smithy", "tower", "tavern"];
     var SLOTS = [
-      [-15, -14], [0, -16], [15, -14], [16, 0], [15, 14], [0, 16], [-15, 14], [-16, 0],
+      [-14, -14], [0, -14], [14, -14], [14, 0], [14, 14], [0, 14], [-14, 14], [-14, 0],
     ];
     for (var bt2 = 0; bt2 < towns.length; bt2++) {
       var ct = towns[bt2];
@@ -211,11 +211,11 @@
 
         var kind = placed < REQUIRED_KINDS.length ? REQUIRED_KINDS[placed] : "house";
         var bname;
-        if (kind === "shop") bname = "shop";
-        else if (kind === "smithy") bname = "smithy";
-        else if (kind === "tower") bname = "wizard's tower";
-        else if (kind === "tavern") bname = "tavern";
-        else bname = HOUSE_NAMES[rng.int(HOUSE_NAMES.length)];
+        if (kind === "shop") bname = "bld.shop";
+        else if (kind === "smithy") bname = "bld.smithy";
+        else if (kind === "tower") bname = "bld.tower";
+        else if (kind === "tavern") bname = "bld.tavern";
+        else bname = HOUSE_KEYS[rng.int(HOUSE_KEYS.length)];
 
         for (var byy = y0; byy <= y1; byy++) {
           for (var bxx = x0; bxx <= x1; bxx++) {
@@ -315,6 +315,26 @@
           console.log("REPAIR fired:", bb.name, "town", bb.town, "door", bb.doorX, bb.doorY, "explored", head);
         }
         carveRoad(bb.doorX, bb.doorY, ct2.x, ct2.y);
+      }
+    }
+
+    // ------------------------------------------------------------ city walls
+    // A solid ring around every town; tiles where a road exits become gates.
+    for (var wt = 0; wt < towns.length; wt++) {
+      var wc = towns[wt];
+      var R = CFG.TOWN_WALL;
+      for (var wy = wc.y - R; wy <= wc.y + R; wy++) {
+        for (var wx = wc.x - R; wx <= wc.x + R; wx++) {
+          if (!inBounds(wx, wy)) continue;
+          if (Math.max(Math.abs(wx - wc.x), Math.abs(wy - wc.y)) !== R) continue;
+          if (biome[idx(wx, wy)] === 8) {
+            biome[idx(wx, wy)] = 14; // gate: road crossing the ring
+            pass[idx(wx, wy)] = 1;
+          } else {
+            biome[idx(wx, wy)] = 13;
+            pass[idx(wx, wy)] = 0;
+          }
+        }
       }
     }
 

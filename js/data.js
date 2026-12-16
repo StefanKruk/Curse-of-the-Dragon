@@ -15,28 +15,31 @@
     LOG_MAX: 200,
     LOG_SHOW: 6,
     TOWNS: 3,
-    TOWN_PLAZA: 9,       // plaza radius (chebyshev)
-    TOWN_SAFE: 20,       // sanctuary radius: monsters stay out
+    TOWN_PLAZA: 10,      // plaza radius (chebyshev)
+    TOWN_WALL: 18,       // city wall ring radius (chebyshev)
+    TOWN_SAFE: 19,       // sanctuary radius: monsters stay out
     MONSTERS: 150,
     LOOT: 75,
   };
 
   // ---------------- Biomes ----------------
-  // glyph + color class per biome; solid = impassable.
+  // glyph + color class per biome; solid = impassable. `name` is an i18n key.
   RL.BIOMES = [
-    { id: 0, name: "Deep Water", glyph: "~", cls: "c-water-deep", solid: true },
-    { id: 1, name: "Shallows", glyph: "~", cls: "c-water", solid: true },
-    { id: 2, name: "Sands", glyph: ":", cls: "c-sand", solid: false },
-    { id: 3, name: "Verdant Plains", glyph: ",", cls: "c-grass", solid: false },
-    { id: 4, name: "Greenwild", glyph: "Y", cls: "c-forest", solid: false },
-    { id: 5, name: "Stonebarrows", glyph: "^", cls: "c-hill", solid: false },
-    { id: 6, name: "Mountains", glyph: "A", cls: "c-mtn", solid: true },
-    { id: 7, name: "Mire of Sighs", glyph: "=", cls: "c-swamp", solid: false },
-    { id: 8, name: "Road", glyph: ".", cls: "c-road", solid: false },
-    { id: 9, name: "Shrine", glyph: ".", cls: "c-shrine", solid: false },
-    { id: 10, name: "House Wall", glyph: "#", cls: "c-house-wall", solid: true },
-    { id: 11, name: "Interior", glyph: ".", cls: "c-house-floor", solid: false },
-    { id: 12, name: "Door", glyph: "+", cls: "c-door", solid: false },
+    { id: 0, name: "bio.deepwater", glyph: "~", cls: "c-water-deep", solid: true },
+    { id: 1, name: "bio.water", glyph: "~", cls: "c-water", solid: true },
+    { id: 2, name: "bio.sand", glyph: ":", cls: "c-sand", solid: false },
+    { id: 3, name: "bio.plains", glyph: ",", cls: "c-grass", solid: false },
+    { id: 4, name: "bio.forest", glyph: "Y", cls: "c-forest", solid: false },
+    { id: 5, name: "bio.hill", glyph: "^", cls: "c-hill", solid: false },
+    { id: 6, name: "bio.mtn", glyph: "A", cls: "c-mtn", solid: true },
+    { id: 7, name: "bio.swamp", glyph: "=", cls: "c-swamp", solid: false },
+    { id: 8, name: "bio.road", glyph: ".", cls: "c-road", solid: false },
+    { id: 9, name: "bio.shrine", glyph: ".", cls: "c-shrine", solid: false },
+    { id: 10, name: "bio.housewall", glyph: "#", cls: "c-house-wall", solid: true },
+    { id: 11, name: "bio.house", glyph: ".", cls: "c-house-floor", solid: false },
+    { id: 12, name: "bio.door", glyph: "+", cls: "c-door", solid: false },
+    { id: 13, name: "bio.wall", glyph: "#", cls: "c-citywall", solid: true },
+    { id: 14, name: "bio.gate", glyph: "+", cls: "c-gate", solid: false },
   ];
   // second grass tint for variety
   RL.GRASS_ALT = { glyph: "'", cls: "c-grass-alt" };
@@ -47,72 +50,72 @@
   // ---------------- Classes ----------------
   RL.CLASSES = {
     warrior: {
-      key: "warrior", name: "Warrior", ch: "@", color: "c-player",
+      key: "warrior", name: "cls.warrior", ch: "@", color: "c-player",
       str: 15, dex: 10, int: 8, vit: 14, hpBonus: 8, dodgeBonus: 0,
       weapon: { name: "Short Sword", dmg: [2, 5] },
       armor: { name: "Leather Armor", def: 2 },
       spells: [],
-      desc: "A stalwart fighter. Heavy armor, high HP,\nand deadly melee damage. Learn the ropes\nthe old-fashioned way: bumping into things.",
+      desc: "cls.warrior.desc",
     },
     rogue: {
-      key: "rogue", name: "Rogue", ch: "@", color: "c-player",
+      key: "rogue", name: "cls.rogue", ch: "@", color: "c-player",
       str: 10, dex: 15, int: 10, vit: 10, hpBonus: 2, dodgeBonus: 0.10,
       weapon: { name: "Dagger", dmg: [1, 4] },
       armor: { name: "Padded Vest", def: 1 },
       spells: [],
-      desc: "Quick and slippery. High dodge and critical\nchance, finds more gold. Strikes from the\nshadows, one punch at a time.",
+      desc: "cls.rogue.desc",
     },
     mage: {
-      key: "mage", name: "Mage", ch: "@", color: "c-player",
+      key: "mage", name: "cls.mage", ch: "@", color: "c-player",
       str: 8, dex: 10, int: 15, vit: 9, hpBonus: -4, dodgeBonus: 0,
       weapon: { name: "Quarterstaff", dmg: [1, 3] },
       armor: { name: "Robe", def: 1 },
       spells: ["firebolt", "heal"],
-      desc: "Fragile but lethal. Burns foes with Fire Bolt\nfrom afar and mends wounds. Spends mana,\nso keep potions handy.",
+      desc: "cls.mage.desc",
     },
     cleric: {
-      key: "cleric", name: "Cleric", ch: "@", color: "c-player",
+      key: "cleric", name: "cls.cleric", ch: "@", color: "c-player",
       str: 12, dex: 9, int: 13, vit: 12, hpBonus: 4, dodgeBonus: 0,
       weapon: { name: "Mace", dmg: [2, 6] },
       armor: { name: "Chain Mail", def: 3 },
       spells: ["smite", "heal"],
-      desc: "A holy warrior. Solid in a fight, can Smite\nadjacent foes for heavy damage and Heal\nself. Balanced, dependable, moderately holy.",
+      desc: "cls.cleric.desc",
     },
   };
 
   // ---------------- Spells ----------------
   RL.SPELLS = {
-    firebolt: { name: "Fire Bolt", cost: 4, key: "q", kind: "ranged", range: 9,
+    firebolt: { name: "spell.firebolt", cost: 4, key: "q", kind: "ranged", range: 9,
                 desc: "Hurl fire at the nearest foe in sight." },
-    heal:     { name: "Heal", cost: 5, key: "e", kind: "self",
+    heal:     { name: "spell.heal", cost: 5, key: "e", kind: "self",
                 desc: "Channel life force to restore HP." },
-    smite:    { name: "Smite", cost: 4, key: "q", kind: "melee", range: 1,
+    smite:    { name: "spell.smite", cost: 4, key: "q", kind: "melee", range: 1,
                 desc: "Strike an adjacent foe for holy damage." },
   };
 
   // ---------------- Monsters ----------------
   // minTier: first danger ring it appears in. hue: renderer color group.
   RL.MONSTERS = {
-    rat:         { ch: "r", name: "giant rat",     hp: 7,  dmg: [1, 4],  xp: 5,  evd: 5,  hue: "beast",    minTier: 0 },
-    bat:         { ch: "b", name: "cave bat",      hp: 6,  dmg: [1, 4],  xp: 4,  evd: 18, hue: "beast",    minTier: 0 },
-    kobold:      { ch: "k", name: "kobold",        hp: 10, dmg: [2, 5],  xp: 7,  evd: 8,  hue: "humanoid", minTier: 0 },
-    goblin:      { ch: "g", name: "goblin",        hp: 12, dmg: [2, 6],  xp: 9,  evd: 10, hue: "humanoid", minTier: 0 },
-    cultist:     { ch: "c", name: "cultist",       hp: 11, dmg: [3, 6],  xp: 12, evd: 8,  hue: "caster",    minTier: 1, ranged: true },
-    warg:        { ch: "w", name: "warg",          hp: 17, dmg: [4, 7],  xp: 14, evd: 14, hue: "beast",    minTier: 1 },
-    orc:         { ch: "o", name: "orc warrior",   hp: 20, dmg: [4, 8],  xp: 16, evd: 12, hue: "humanoid", minTier: 1 },
-    skeleton:    { ch: "s", name: "skeleton",      hp: 15, dmg: [3, 7],  xp: 13, evd: 10, hue: "undead",   minTier: 2 },
-    zombie:      { ch: "z", name: "zombie",        hp: 26, dmg: [4, 7],  xp: 14, evd: 0,  hue: "undead",   minTier: 2, slow: true },
-    serpent:     { ch: "S", name: "giant serpent", hp: 18, dmg: [4, 9],  xp: 18, evd: 16, hue: "beast",    minTier: 2 },
-    ghoul:       { ch: "G", name: "ghoul",         hp: 22, dmg: [5, 9],  xp: 20, evd: 14, hue: "undead",   minTier: 3 },
-    ogre:        { ch: "O", name: "ogre",          hp: 34, dmg: [6, 10], xp: 26, evd: 6,  hue: "humanoid", minTier: 3 },
-    necromancer: { ch: "n", name: "necromancer",   hp: 20, dmg: [5, 8],  xp: 28, evd: 10, hue: "caster",   minTier: 3, ranged: true },
-    troll:       { ch: "T", name: "troll",         hp: 42, dmg: [7, 12], xp: 36, evd: 8,  hue: "humanoid", minTier: 4 },
-    drake:       { ch: "D", name: "crypt drake",   hp: 36, dmg: [7, 11], xp: 38, evd: 14, hue: "beast",    minTier: 4 },
-    vampire:     { ch: "V", name: "vampire",       hp: 32, dmg: [6, 11], xp: 42, evd: 18, hue: "undead",   minTier: 4 },
+    rat:         { ch: "r", name: "mob.rat",      hp: 7,  dmg: [1, 4],  xp: 5,  evd: 5,  hue: "beast",    minTier: 0 },
+    bat:         { ch: "b", name: "mob.bat",       hp: 6,  dmg: [1, 4],  xp: 4,  evd: 18, hue: "beast",    minTier: 0 },
+    kobold:      { ch: "k", name: "mob.kobold",         hp: 10, dmg: [2, 5],  xp: 7,  evd: 8,  hue: "humanoid", minTier: 0 },
+    goblin:      { ch: "g", name: "mob.goblin",         hp: 12, dmg: [2, 6],  xp: 9,  evd: 10, hue: "humanoid", minTier: 0 },
+    cultist:     { ch: "c", name: "mob.cultist",        hp: 11, dmg: [3, 6],  xp: 12, evd: 8,  hue: "caster",    minTier: 1, ranged: true },
+    warg:        { ch: "w", name: "mob.warg",           hp: 17, dmg: [4, 7],  xp: 14, evd: 14, hue: "beast",    minTier: 1 },
+    orc:         { ch: "o", name: "mob.orc",    hp: 20, dmg: [4, 8],  xp: 16, evd: 12, hue: "humanoid", minTier: 1 },
+    skeleton:    { ch: "s", name: "mob.skeleton",       hp: 15, dmg: [3, 7],  xp: 13, evd: 10, hue: "undead",   minTier: 2 },
+    zombie:      { ch: "z", name: "mob.zombie",         hp: 26, dmg: [4, 7],  xp: 14, evd: 0,  hue: "undead",   minTier: 2, slow: true },
+    serpent:     { ch: "S", name: "mob.serpent",  hp: 18, dmg: [4, 9],  xp: 18, evd: 16, hue: "beast",    minTier: 2 },
+    ghoul:       { ch: "G", name: "mob.ghoul",          hp: 22, dmg: [5, 9],  xp: 20, evd: 14, hue: "undead",   minTier: 3 },
+    ogre:        { ch: "O", name: "mob.ogre",           hp: 34, dmg: [6, 10], xp: 26, evd: 6,  hue: "humanoid", minTier: 3 },
+    necromancer: { ch: "n", name: "mob.necromancer",    hp: 20, dmg: [5, 8],  xp: 28, evd: 10, hue: "caster",   minTier: 3, ranged: true },
+    troll:       { ch: "T", name: "mob.troll",          hp: 42, dmg: [7, 12], xp: 36, evd: 8,  hue: "humanoid", minTier: 4 },
+    drake:       { ch: "D", name: "mob.drake",    hp: 36, dmg: [7, 11], xp: 38, evd: 14, hue: "beast",    minTier: 4 },
+    vampire:     { ch: "V", name: "mob.vampire",        hp: 32, dmg: [6, 11], xp: 42, evd: 18, hue: "undead",   minTier: 4 },
     // named bosses
-    bonelord:    { ch: "X", name: "Bonelord",      hp: 70, dmg: [8, 13], xp: 90, evd: 12, hue: "boss", minTier: 99, boss: true },
-    voidmaw:     { ch: "K", name: "Voidmaw",       hp: 90, dmg: [9, 15], xp: 130, evd: 14, hue: "boss", minTier: 99, boss: true },
-    guardian:    { ch: "&", name: "Tomb Guardian", hp: 80, dmg: [9, 15], xp: 110, evd: 12, hue: "boss", minTier: 99, boss: true },
+    bonelord:    { ch: "X", name: "mob.bonelord",       hp: 70, dmg: [8, 13], xp: 90, evd: 12, hue: "boss", minTier: 99, boss: true },
+    voidmaw:     { ch: "K", name: "mob.voidmaw",        hp: 90, dmg: [9, 15], xp: 130, evd: 14, hue: "boss", minTier: 99, boss: true },
+    guardian:    { ch: "&", name: "mob.guardian",  hp: 80, dmg: [9, 15], xp: 110, evd: 12, hue: "boss", minTier: 99, boss: true },
   };
 
   // ---------------- Items ----------------

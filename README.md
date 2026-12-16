@@ -10,8 +10,8 @@ fallback to English for anything missing), detected from your browser language
 and switchable on the title screen.
 
 Code structure, the patterns used (storage adapter, event bus, registries,
-command tables, object-based schema) and step-by-step extension recipes live
-in [ARCHITECTURE.md](ARCHITECTURE.md).
+command tables, class-based data model with schema) and step-by-step extension
+recipes live in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Features
 
@@ -232,8 +232,9 @@ js/i18n.js      translations (en/it/fr/de/nl) + EN fallback
 js/sound.js     WebAudio synth effects (no audio files), mute persistence
 js/music.js     procedural background music sequencer (title/town/wild)
 js/data.js      tuning constants, biomes, classes, monsters, shops
-js/schema.js    data-object contracts: JSDoc typedefs + field specs the
-                smoke suite validates states and save payloads against
+js/model.js     data-object model: PlayerState/MapState/GameState classes
+                with class-owned field specs + the RL.Schema validator the
+                smoke suite runs on states and save payloads
 js/achievements/  one module per achievement (condition + progress tracker)
                   plus core.js, the abstract registry/evaluation engine
 js/world.js     noise-based open-world generation + FOV / LOS + city walls
@@ -260,9 +261,9 @@ node test/smoke.js
 
 It checks seed determinism, world connectivity (every town and the shrine
 reachable from home, gates in every city wall), dungeon generation (walls
-solid, doors locked, tier-scaled contents, guard keys), the data schema
+solid, doors locked, tier-scaled contents, guard keys), the data model
 (live states and save payloads validated field-by-field against
-`js/schema.js`),
+`js/model.js`),
 locked-door interaction (key consumption, persistence), enchanting (pools, costs,
 effects, refusal paths), trading and inn economy, gear slots and auto-equip,
 gather nodes (harvest, spend, respawn), smith upgrades (costs, consumption,

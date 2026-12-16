@@ -20,7 +20,7 @@ require("../js/i18n.js");
 require("../js/sound.js");
 require("../js/music.js");
 require("../js/data.js");
-require("../js/schema.js");
+require("../js/model.js");
 require("../js/achievements/core.js");
 require("../js/achievements/firstkill.js");
 require("../js/achievements/unique.js");

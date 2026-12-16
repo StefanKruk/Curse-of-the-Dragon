@@ -1,9 +1,9 @@
-/* game/core.js - Shared primitives (clamp/cheb/sfx), the state objects (PlayerState,
-     MapState, GameState with their prototype behavior), state hydration and
-     Game.newGame, plus the entity accessors every other file needs.
-   Part of the DOM-free rule core. Shared primitives and accessors live
-   in js/game/core.js (RL.G); this file aliases what it needs at load.
-   Cross-file calls to later-loaded files go through RL.Game at call time. */
+/* game/core.js - Game-logic internals shared by the other game files: state
+     hydration, Game.newGame, entity accessors and monster factories.
+   The data-object classes and the schema live in js/model.js; shared
+   primitives live on RL.G (set by model.js) - this file aliases what it needs
+   at load. Cross-file calls to later-loaded files go through RL.Game at call
+   time. */
 (function () {
   "use strict";
   var RL = (window.RL = window.RL || {});
@@ -11,9 +11,12 @@
   var World = RL.World;
   var Game = (RL.Game = RL.Game || {});
   var G = (RL.G = RL.G || {});
+  var M = RL.Model;
 
-  function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
-  function cheb(x1, y1, x2, y2) { return Math.max(Math.abs(x1 - x2), Math.abs(y1 - y2)); }
+  var cheb = G.cheb;
+  var phaseOf = M.phaseOf, weatherOf = M.weatherOf;
+  var ringAtOf = M.ringAtOf, inTownOf = M.inTownOf;
+  var GameState = M.GameState, PlayerState = M.PlayerState;
 
   Game.STATS = ["str", "dex", "int", "vit"];
   Game.STAT_NAMES = { str: "Strength", dex: "Dexterity", int: "Intelligence", vit: "Vitality" };
@@ -24,12 +27,7 @@
     vit: "max HP, regen",
   };
 
-  var DIRS8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
-
   // ---------------------------------------------------------------- logging
-  /* Sound effects: no-op when sound.js is not loaded (headless tests). */
-  function sfx(name) { if (RL.Sound) RL.Sound.play(name); }
-
   Game.log = function (state, text, cls) {
     // the state object owns its log; the wrapper keeps every call site stable
     if (state.log) { state.log(text, cls); return; }
@@ -38,106 +36,6 @@
       state.msgs.splice(0, state.msgs.length - CFG.LOG_MAX);
     }
   };
-
-  // ---------------------------------------------------------------- game state
-  /* A run is an object, not a literal blob: the PlayerState, MapState and
-     GameState classes own their fields, GameState carries the behavior that
-     reads them (phase, ring, town membership, logging). The Game.* wrappers
-     below delegate to those methods, so existing call sites stay unchanged.
-     Class syntax per MDN "Classes":
-     https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Classes */
-
-  /* Pure helpers: one source of truth for the turn- and position-derived
-     reads. Both the class methods and the Game.* wrappers delegate here,
-     so plain object states (tests, tools) behave identically. */
-  function phaseOf(turn) { return Math.floor(turn / CFG.PHASE_LEN) % 4; }
-  function weatherOf(turn) { return Math.floor(turn / CFG.WEATHER_LEN) % 3; }
-  function ringAtOf(state, x, y) {
-    var t = state.map.towns[0];
-    var d = Math.sqrt((x - t.x) * (x - t.x) + (y - t.y) * (y - t.y));
-    return clamp(Math.floor(d / CFG.RING_SIZE), 0, CFG.RING_MAX);
-  }
-  function inTownOf(state, x, y) {
-    var towns = state.map.towns;
-    for (var i = 0; i < towns.length; i++) {
-      if (cheb(x, y, towns[i].x, towns[i].y) <= CFG.TOWN_SAFE) return towns[i];
-    }
-    return null;
-  }
-
-  class PlayerState {
-    constructor(clsKey, x, y) {
-      var cls = RL.CLASSES[clsKey];
-      this.cls = clsKey;
-      this.x = x; this.y = y;
-      this.str = cls.str; this.dex = cls.dex; this.int = cls.int; this.vit = cls.vit;
-      this.level = 1; this.xp = 0; this.points = 0;
-      this.hp = 1; this.mana = 0;
-      this.gold = 30; this.kills = 0;
-      this.weapon = { kind: "weapon", name: cls.weapon.name, dmg: cls.weapon.dmg.slice() };
-      this.armor = { kind: "armor", name: cls.armor.name, def: cls.armor.def };
-      this.head = null; this.hands = null; this.feet = null;
-      this.inv = [];
-      this.quests = []; this.questsDone = [];
-      this.statuses = []; this.cds = {};
-      this.amuletTaken = false; this.victory = false;
-    }
-  }
-
-  class MapState {
-    constructor(gen) {
-      this.pass = gen.pass;
-      this.biome = gen.biome;
-      this.explored = new Uint8Array(CFG.MAP_W * CFG.MAP_H);
-      this.visible = new Uint8Array(CFG.MAP_W * CFG.MAP_H);
-      this.towns = gen.towns;
-      this.shrine = gen.shrine;
-      this.buildings = gen.buildings;
-    }
-  }
-
-  class GameState {
-    constructor(seedStr, clsKey, gen) {
-      if (!gen) gen = World.generate(seedStr);
-      this.seed = String(seedStr);
-      this.turn = 0;
-      this.nextId = 1;
-      this.rng = RL.makeRng(seedStr + "::game");
-      var home = gen.towns[0];
-      this.player = new PlayerState(clsKey, home.x, home.y);
-      this.map = new MapState(gen);
-      this.dungeons = gen.dungeons || [];
-      this.puzzles = gen.puzzles || [];
-      this.openedDoors = [];
-      this.monsters = [];
-      this.items = [];
-      this.npcs = [];
-      this.shops = [];
-      this.msgs = [];
-      this.quests = [];
-      this.slainBosses = [];
-      this.over = false;
-      // gather nodes are placed by world gen; give them live state here
-      this.nodes = [];
-      for (var ni = 0; ni < (gen.nodes || []).length; ni++) {
-        var gn = gen.nodes[ni];
-        this.nodes.push({ id: this.nextId++, x: gn.x, y: gn.y, kind: gn.kind, ready: true, respawnAt: 0 });
-      }
-    }
-
-    /* Behavior that reads the state lives on the state itself. */
-    phase() { return phaseOf(this.turn); }
-    isNight() { return phaseOf(this.turn) === 3; }
-    weather() { return weatherOf(this.turn); }
-    ringAt(x, y) { return ringAtOf(this, x, y); }
-    inTown(x, y) { return inTownOf(this, x, y); }
-    log(text, cls) {
-      this.msgs.push({ t: text, c: cls || "info" });
-      if (this.msgs.length > CFG.LOG_MAX) {
-        this.msgs.splice(0, this.msgs.length - CFG.LOG_MAX);
-      }
-    }
-  }
 
   /* Rebuild a state from a save payload (save.js decodes the fog and runs
      migratePlayer first). Puzzles and the quest pool regenerate from the
@@ -317,7 +215,7 @@
     return n;
   };
   // ---- shared internals for the other game files ----
-  G.clamp = clamp; G.cheb = cheb; G.DIRS8 = DIRS8; G.sfx = sfx;
+  // (primitives clamp/cheb/DIRS8/sfx come from js/model.js via RL.G)
   G.occupied = occupied; G.npcAt = npcAt; G.monsterAt = monsterAt;
   G.buildingAt = buildingAt; G.randomWildTile = randomWildTile;
   G.scaleMonster = scaleMonster; G.makeMonster = makeMonster;

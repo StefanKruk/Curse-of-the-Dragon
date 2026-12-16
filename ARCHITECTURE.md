@@ -8,7 +8,7 @@ anything you shouldn't.
 - **No build step, no dependencies.** Plain `<script>` tags, IIFE modules on a
   `window.RL` namespace. The game must keep working from `file://`.
 - **Fixed load order** in `index.html`:
-  `rng → storage → events → i18n → sound → music → data → schema →
+  `rng → storage → events → i18n → sound → music → data → model →
   achievements/core → achievements/* → world →
   game/core → game/items → game/world → game/combat → game/turns →
   game/economy → save → ui → main`.
@@ -18,7 +18,7 @@ anything you shouldn't.
   what it needs from `RL.G` at load and calls later-loaded files through
   `RL.Game` at call time.
 - **DOM-free rule core.** `rng, storage, events, i18n, sound, music, data,
-  schema, achievements, world, game, save` run headless under node. Only
+  model, achievements, world, game, save` run headless under node. Only
   `ui.js` and `main.js` touch the DOM.
 - **Five languages.** Every user-facing string lives in all of
   `en/it/fr/de/nl` in `js/i18n.js`; the smoke suite fails if a key is missing
@@ -38,18 +38,21 @@ anything you shouldn't.
 | Registry | `js/achievements/*`, `UI.overlays` in `ui.js` | add a thing = add a file/entry, no edits to dispatchers |
 | Command | `Game.act(state, {type, ...})`, `OVERLAY_KEYS` in `main.js` | actions and overlay keys are data, not if/else chains |
 | Factory | item builders in `game.js` (`weaponItem`, `potionItem`, …) | one place per object recipe |
-| Schema/contract | `js/schema.js` (`RL.Schema`) | data objects defined as classes: `SchemaType` instances (frozen field descriptor objects, `Object.keys`/`Object.hasOwn` enumeration) plus the `PlayerState`/`MapState`/`GameState` classes in `js/game/core.js` |
+| Model/contract | `js/model.js` (`RL.Model`, `RL.Schema`) | data-object classes (`PlayerState`/`MapState`/`GameState`) carrying class-owned `static fields` specs, plus the `SchemaType` validator built from them and plain-object contracts |
 
-## The schema
+## The model & schema
 
-`RL.Schema.types` holds one `SchemaType` class instance per data object (`state`,
-`player`, `monster`, `map`, `npc`, `shop`, `node`, `dungeon`, `groundItem`,
-`save`). Each instance's `fields` is a **frozen plain object** mapping field
-name → descriptor object (`{ type, optional?, nullable? }`; shorthand strings
-are normalized to that shape). `RL.Schema.validateState(state)` and
-`validateSave(payload)` run in the smoke suite, so a field that appears,
-moves or disappears fails the tests instead of a save migration. JSDoc
-typedefs at the top of `schema.js` are the human-readable twin.
+`js/model.js` holds the data-object classes (`PlayerState`, `MapState`,
+`GameState`) and the validator. Each state class carries its contract as
+`static fields`; `RL.Schema.types` wraps those plus plain-object contracts
+(`monster`, `npc`, `shop`, `node`, `dungeon`, `groundItem`, `save`) in
+`SchemaType` instances whose `fields` is a **frozen plain object** mapping
+field name → descriptor object (`{ type, optional?, nullable? }`; shorthand
+strings are normalized to that shape). Class and schema share one source of
+truth per shape. `RL.Schema.validateState(state)` and `validateSave(payload)`
+run in the smoke suite, so a field that appears, moves or disappears fails the
+tests instead of a save migration. JSDoc typedefs at the top of `model.js`
+are the human-readable twin.
 
 ## Extension recipes
 
@@ -60,8 +63,8 @@ typedefs at the top of `schema.js` are the human-readable twin.
 - **New overlay/screen:** register a controller in `ui.js`
   (`UI.registerOverlay(name, { lines(o, state, CW) })`) and a key handler in
   `main.js` (`OVERLAY_KEYS[name]`). One place each.
-- **New item kind:** add a factory in `game.js`, extend the `groundItem`
-  schema in `js/schema.js`, translate names in `js/i18n.js`.
+- **New item kind:** add a factory in `js/game/items.js`, extend the
+  `groundItem` contract in `js/model.js`, translate names in `js/i18n.js`.
 - **New language key:** add to all five tables + the smoke coverage list.
 - **Persisted state change:** bump nothing if additive — add the field with a
   default in `save.js`'s migrate/read path; bump `SAVE_VERSION` only when old

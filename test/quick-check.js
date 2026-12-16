@@ -7,7 +7,7 @@ require("../js/storage.js");
 require("../js/events.js");
 require("../js/i18n.js");
 require("../js/data.js");
-require("../js/schema.js");
+require("../js/model.js");
 require("../js/achievements/core.js");
 require("../js/achievements/firstkill.js");
 require("../js/achievements/unique.js");

@@ -63,7 +63,7 @@ pre {
   color: var(--fg);
   text-align: left;
   white-space: pre-wrap;
-  max-width: 84ch;
+  max-width: min(84ch, 94vw);
   margin-bottom: 22px;
   padding: 6px 14px;
   border-left: 2px solid var(--line);

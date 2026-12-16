@@ -100,6 +100,7 @@
       }).join(" · "));
     }
     els.classDesc.textContent = t(c.desc) + "\n\n" + (lines.join("\n") || t("cls.nospells"));
+    fitTitle(); // description height changed: re-fit the screen
   }
 
   function renderLangRow() {
@@ -143,6 +144,20 @@
     }
   }
 
+  /* Shrink the title screen's font until all of its content fits the
+     window, so no scrollbar ever appears - whatever the window size. */
+  function fitTitle() {
+    var screen = document.getElementById("screen-title");
+    if (!screen) return;
+    screen.style.fontSize = "";
+    var de = document.documentElement;
+    if (de.scrollHeight > window.innerHeight) {
+      var scale = window.innerHeight / de.scrollHeight;
+      if (scale < 0.65) scale = 0.65; // floor: still readable
+      screen.style.fontSize = Math.floor(15 * scale) + "px";
+    }
+  }
+
   function refreshTitle() {
     document.documentElement.lang = RL.lang;
     els.titleArt.textContent = renderBanner(t("title.line1")) + "\n" + renderBanner(t("title.line2"));
@@ -157,6 +172,7 @@
     renderClassDesc();
     renderLangRow();
     refreshContinue();
+    fitTitle();
   }
 
   // ------------------------------------------------------------ game flow
@@ -526,6 +542,7 @@
     });
     window.addEventListener("resize", function () {
       RL.UI.layout();
+      if (mode === "title") fitTitle();
       if (mode === "game" && state) RL.UI.renderAll(state);
     });
 

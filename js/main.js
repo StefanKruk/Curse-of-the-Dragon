@@ -644,7 +644,9 @@
       if (RL.Sound) RL.Sound.play("ui");
     });
 
-    document.addEventListener("keydown", onKeydown);
+    // capture phase: beat any bubble-phase interceptor (extensions, injected
+    // scripts) so a tap always reaches the game first
+    document.addEventListener("keydown", onKeydown, true);
     document.addEventListener("pointerdown", function () {
       if (RL.Sound) RL.Sound.unlock();
     });

@@ -228,7 +228,8 @@ as from a custom domain root. No server configuration, no build pipeline.
 index.html      page shell + script order
 style.css       terminal theme, biome & NPC colors
 js/rng.js       seeded PRNG (xmur3 + sfc32), serializable state
-js/i18n.js      translations (en/it/fr/de/nl) + EN fallback
+js/i18n.js      i18n runtime (EN fallback); tables live in js/lang/<lang>.js
+js/lang/        one pure-data table per language (en/it/fr/de/nl)
 js/sound.js     WebAudio synth effects (no audio files), mute persistence
 js/music.js     procedural background music sequencer (title/town/wild)
 js/data.js      tuning constants, biomes, monsters, shops

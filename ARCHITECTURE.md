@@ -8,7 +8,7 @@ anything you shouldn't.
 - **No build step, no dependencies.** Plain `<script>` tags, IIFE modules on a
   `window.RL` namespace. The game must keep working from `file://`.
 - **Fixed load order** in `index.html`:
-  `rng → storage → events → i18n → sound → music → data →
+  `rng → storage → events → i18n → lang/* → sound → music → data →
   characters/core → characters/* → model →
   achievements/core → achievements/* → quests/core → quests/* → world →
   game/core → game/items → game/world → game/combat → game/turns →

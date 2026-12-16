@@ -38,11 +38,11 @@ anything you shouldn't.
 | Registry | `js/achievements/*`, `UI.overlays` in `ui.js` | add a thing = add a file/entry, no edits to dispatchers |
 | Command | `Game.act(state, {type, ...})`, `OVERLAY_KEYS` in `main.js` | actions and overlay keys are data, not if/else chains |
 | Factory | item builders in `game.js` (`weaponItem`, `potionItem`, …) | one place per object recipe |
-| Schema/contract | `js/schema.js` (`RL.Schema`) | data objects defined as objects: `SchemaType` instances with prototype methods, frozen field descriptor objects, `Object.keys`/`Object.hasOwn` enumeration |
+| Schema/contract | `js/schema.js` (`RL.Schema`) | data objects defined as classes: `SchemaType` instances (frozen field descriptor objects, `Object.keys`/`Object.hasOwn` enumeration) plus the `PlayerState`/`MapState`/`GameState` classes in `js/game/core.js` |
 
 ## The schema
 
-`RL.Schema.types` holds one `SchemaType` object per data object (`state`,
+`RL.Schema.types` holds one `SchemaType` class instance per data object (`state`,
 `player`, `monster`, `map`, `npc`, `shop`, `node`, `dungeon`, `groundItem`,
 `save`). Each instance's `fields` is a **frozen plain object** mapping field
 name → descriptor object (`{ type, optional?, nullable? }`; shorthand strings

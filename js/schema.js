@@ -4,11 +4,12 @@
    objects": https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Working_with_objects).
 
    Structure:
-   - SchemaType: a constructor function; each data object (state, player,
-     monster, ...) gets one instance whose `fields` property is a frozen
-     plain object mapping field name -> field descriptor object
-     ({ type, optional?, nullable? }). Methods live on the prototype
-     (SchemaType.prototype.check), so every instance shares them.
+   - SchemaType: a class (MDN "Classes":
+     https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Classes);
+     each data object (state, player, monster, ...) gets one instance whose
+     `fields` property is a frozen plain object mapping field name -> field
+     descriptor object ({ type, optional?, nullable? }). Methods live on the
+     class body, shared by every instance.
    - RL.Schema: the public object - holds the `types` object of SchemaType
      instances, a getter enumerating the kind names, and the validation
      entry points (check / validateState / validateSave).
@@ -115,56 +116,60 @@
   };
 
   // ---------------------------------------------------------- SchemaType
-  /* One instance per data object. `fields` is a frozen plain object
-     (name -> descriptor object); shorthand string specs are normalized into
-     descriptor objects so every field has the same shape. Methods live on the
-     prototype, shared by all instances. */
-  function SchemaType(name, fields) {
-    this.name = name;
-    this.fields = Object.freeze(this.normalize(fields));
+  /* One instance per data object, expressed as a class (MDN "Classes"):
+     the constructor freezes the field map, methods live on the class body.
+     `fields` is a frozen plain object (name -> descriptor object); shorthand
+     string specs are normalized into descriptor objects so every field has
+     the same shape. */
+  class SchemaType {
+    constructor(name, fields) {
+      this.name = name;
+      this.fields = Object.freeze(this.normalize(fields));
+    }
+
+    /* Shorthand string specs become descriptor objects; every field is frozen. */
+    normalize(fields) {
+      var out = {};
+      var keys = Object.keys(fields);
+      for (var i = 0; i < keys.length; i++) {
+        var k = keys[i];
+        var spec = fields[k];
+        out[k] = Object.freeze(typeof spec === "string" ? { type: spec } : spec);
+      }
+      return out;
+    }
+
+    /* Own field names of this schema (enumerating properties, MDN style). */
+    fieldNames() {
+      return Object.keys(this.fields);
+    }
+
+    /* Check one object against this schema: { ok, missing, wrong }. */
+    check(obj) {
+      var res = { ok: true, missing: [], wrong: [] };
+      if (obj === null || typeof obj !== "object") {
+        return { ok: false, missing: ["<" + this.name + ">"], wrong: [] };
+      }
+      var names = this.fieldNames();
+      for (var i = 0; i < names.length; i++) {
+        var name = names[i];
+        var spec = this.fields[name];
+        if (!Object.hasOwn(obj, name) || obj[name] === undefined) {
+          if (!spec.optional) res.missing.push(this.name + "." + name);
+          continue;
+        }
+        var v = obj[name];
+        if (v === null) {
+          if (!spec.nullable) res.wrong.push(this.name + "." + name);
+          continue;
+        }
+        var test = TYPES[spec.type];
+        if (!test || !test(v)) res.wrong.push(this.name + "." + name + " (" + spec.type + ")");
+      }
+      res.ok = res.missing.length === 0 && res.wrong.length === 0;
+      return res;
+    }
   }
-
-  SchemaType.prototype.normalize = function (fields) {
-    var out = {};
-    var keys = Object.keys(fields);
-    for (var i = 0; i < keys.length; i++) {
-      var k = keys[i];
-      var spec = fields[k];
-      out[k] = Object.freeze(typeof spec === "string" ? { type: spec } : spec);
-    }
-    return out;
-  };
-
-  /* Own field names of this schema (enumerating properties, MDN style). */
-  SchemaType.prototype.fieldNames = function () {
-    return Object.keys(this.fields);
-  };
-
-  /* Check one object against this schema: { ok, missing, wrong }. */
-  SchemaType.prototype.check = function (obj) {
-    var res = { ok: true, missing: [], wrong: [] };
-    if (obj === null || typeof obj !== "object") {
-      return { ok: false, missing: ["<" + this.name + ">"], wrong: [] };
-    }
-    var names = this.fieldNames();
-    for (var i = 0; i < names.length; i++) {
-      var name = names[i];
-      var spec = this.fields[name];
-      if (!Object.hasOwn(obj, name) || obj[name] === undefined) {
-        if (!spec.optional) res.missing.push(this.name + "." + name);
-        continue;
-      }
-      var v = obj[name];
-      if (v === null) {
-        if (!spec.nullable) res.wrong.push(this.name + "." + name);
-        continue;
-      }
-      var test = TYPES[spec.type];
-      if (!test || !test(v)) res.wrong.push(this.name + "." + name + " (" + spec.type + ")");
-    }
-    res.ok = res.missing.length === 0 && res.wrong.length === 0;
-    return res;
-  };
 
   // ---------------------------------------------------------- the type object
   RL.Schema = {

@@ -120,12 +120,12 @@
   // ---------------------------------------------------------------- smithing
   /* Weapons are upgraded with ore, wearable armor/gear with ether dust.
      Cost grows linearly with the current enhancement level. */
-  Game.MAT_FOR = { weapon: "ore", armor: "dust", gear: "dust" };
+  Game.MAT_FOR = { weapon: RL.MAT.ORE, armor: RL.MAT.DUST, gear: RL.MAT.DUST };
 
   Game.upgradeCost = function (item) {
     var n = (item.plus || 0) + 1;
     return {
-      mat: Game.MAT_FOR[item.kind] || "ore",
+      mat: Game.MAT_FOR[item.kind] || RL.MAT.ORE,
       mats: n,
       gold: (item.kind === "weapon" ? 25 : 20) * n,
     };
@@ -235,7 +235,7 @@
       return false;
     }
     var need = CFG.ENCH_DUST;
-    if (Game.countMat(state, "dust") < need) {
+    if (Game.countMat(state, RL.MAT.DUST) < need) {
       sfx("denied");
       Game.log(state, RL.t("log.needmat", { n: need, name: RL.t(RL.MATERIALS.dust.nameKey) }), "dim");
       return false;
@@ -243,7 +243,7 @@
     // spend dust (stack-aware) and gold, then bind a random enchantment
     for (var i = p.inv.length - 1; i >= 0 && need > 0; i--) {
       var slot = p.inv[i];
-      if (slot.kind !== "material" || slot.mat !== "dust") continue;
+      if (slot.kind !== "material" || slot.mat !== RL.MAT.DUST) continue;
       var take = Math.min(need, slot.count || 1);
       slot.count = (slot.count || 1) - take;
       need -= take;

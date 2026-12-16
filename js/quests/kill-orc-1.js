@@ -3,6 +3,6 @@
   "use strict";
   var RL = (window.RL = window.RL || {});
   RL.Quests.register({
-    id: "kill-orc-1", type: "kill", mob: "orc", ring: 1, n: 3, gold: 70,
+    id: "kill-orc-1", type: RL.QUEST_TYPE.KILL, mob: RL.MOB.ORC, ring: 1, n: 3, gold: 70,
   });
 })();

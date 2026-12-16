@@ -808,7 +808,7 @@
         shopTitle = t("shop.enchant");
         if (!enchList.length) S.push({ t: t("inv.empty"), c: "c-dim" });
         var enchCanPay = state.player.gold >= CFG.ENCH_GOLD &&
-          RL.Game.countMat(state, "dust") >= CFG.ENCH_DUST;
+          RL.Game.countMat(state, RL.MAT.DUST) >= CFG.ENCH_DUST;
         for (var en = 0; en < enchList.length; en++) {
           var eent = enchList[en];
           S.push({

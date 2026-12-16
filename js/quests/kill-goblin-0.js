@@ -3,6 +3,6 @@
   "use strict";
   var RL = (window.RL = window.RL || {});
   RL.Quests.register({
-    id: "kill-goblin-0", type: "kill", mob: "goblin", ring: 0, n: 3, gold: 50,
+    id: "kill-goblin-0", type: RL.QUEST_TYPE.KILL, mob: RL.MOB.GOBLIN, ring: 0, n: 3, gold: 50,
   });
 })();

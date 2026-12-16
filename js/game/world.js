@@ -193,7 +193,7 @@
         var roll = rng.next();
         var item;
         if (roll < 0.4) {
-          var mat = rng.chance(0.6) ? "ore" : "dust";
+          var mat = rng.chance(0.6) ? RL.MAT.ORE : RL.MAT.DUST;
           item = {
             kind: "material", mat: mat, nameKey: RL.MATERIALS[mat].nameKey,
             count: 2 + dg.tier + rng.int(2),

@@ -3,6 +3,6 @@
   "use strict";
   var RL = (window.RL = window.RL || {});
   RL.Quests.register({
-    id: "fetch-ore-4", type: "fetch", mat: "ore", n: 4, gold: 60,
+    id: "fetch-ore-4", type: RL.QUEST_TYPE.FETCH, mat: RL.MAT.ORE, n: 4, gold: 60,
   });
 })();

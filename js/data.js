@@ -124,6 +124,9 @@
     // the roaming hunter: spawned manually on ring-3 crossing, never random
     hunter:      { ch: "H", name: "mob.hunter",        hp: 60, dmg: [7, 12], xp: 90, evd: 14, hue: "boss", minTier: 99, boss: true, hunter: true },
   };
+  // Frozen id enum: named constants whose values ARE the MONSTERS keys
+  // (RL.MOB.GOBLIN === "goblin"), so ids cannot drift from the data.
+  RL.MOB = idEnum(RL.MONSTERS);
 
   // ---------------- Items ----------------
   RL.WEAPON_PREFIX = ["Rusty", "Iron", "Steel", "Silver", "Mythril", "Runed"];
@@ -154,12 +157,20 @@
   };
 
   // Smithing materials, gathered from world nodes (see world.js).
-  // node kind -> material id; value is the trade baseline.
-  RL.NODE_MAT = { ore: "ore", herb: "dust" };
   RL.MATERIALS = {
     ore:  { nameKey: "mat.ore",  value: 14 },
     dust: { nameKey: "mat.dust", value: 18 },
   };
+  // Frozen id enum derived from the map above: named constants whose values
+  // ARE the map keys, so state and saves never change.
+  function idEnum(map) {
+    var out = {};
+    for (var k in map) out[k.toUpperCase()] = k;
+    return Object.freeze(out);
+  }
+  RL.MAT = idEnum(RL.MATERIALS); // RL.MAT.ORE === "ore"
+  // node kind -> material id; value is the trade baseline.
+  RL.NODE_MAT = { ore: RL.MAT.ORE, herb: RL.MAT.DUST };
 
   // ---------------- Enchantments (wizard) ----------------
   // One enchant per piece; weapons draw from the weapon pool, wearables

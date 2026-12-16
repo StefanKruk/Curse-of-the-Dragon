@@ -3,6 +3,6 @@
   "use strict";
   var RL = (window.RL = window.RL || {});
   RL.Quests.register({
-    id: "kill-skeleton-2", type: "kill", mob: "skeleton", ring: 2, n: 3, gold: 90, key: true,
+    id: "kill-skeleton-2", type: RL.QUEST_TYPE.KILL, mob: RL.MOB.SKELETON, ring: 2, n: 3, gold: 90, key: true,
   });
 })();

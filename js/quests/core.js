@@ -19,11 +19,17 @@
   var RL = (window.RL = window.RL || {});
   var G = (RL.G = RL.G || {});
 
+  // Frozen enum of quest types; register() rejects anything else at load.
+  RL.QUEST_TYPE = Object.freeze({ FETCH: "fetch", KILL: "kill" });
+
   RL.Quests = {
     list: [],
     byId: {},
 
     register: function (def) {
+      var known = false;
+      for (var k in RL.QUEST_TYPE) if (RL.QUEST_TYPE[k] === def.type) known = true;
+      if (!known) throw new Error("unknown quest type: " + def.type);
       this.list.push(def);
       this.byId[def.id] = def;
     },
@@ -50,7 +56,7 @@
 
     text: function (state, q) {
       var d = this.def(q);
-      if (d.type === "fetch") {
+      if (d.type === RL.QUEST_TYPE.FETCH) {
         return RL.t("quest.fetch", { n: d.n, mat: RL.t(RL.MATERIALS[d.mat].nameKey) });
       }
       return RL.t("quest.kill", { n: d.n, mob: RL.t(RL.MONSTERS[d.mob].name), ring: d.ring });
@@ -58,7 +64,7 @@
 
     progress: function (state, q, active) {
       var d = this.def(q);
-      if (d.type === "fetch") return Math.min(RL.Game.countMat(state, d.mat), d.n);
+      if (d.type === RL.QUEST_TYPE.FETCH) return Math.min(RL.Game.countMat(state, d.mat), d.n);
       return Math.min(active.progress, d.n);
     },
 
@@ -86,7 +92,7 @@
       }
       // turn in: a fetch quest consumes its materials, then pays the reward once
       var d = this.def(q);
-      if (d.type === "fetch") {
+      if (d.type === RL.QUEST_TYPE.FETCH) {
         var need = d.n;
         for (var mi = p.inv.length - 1; mi >= 0 && need > 0; mi--) {
           var it = p.inv[mi];

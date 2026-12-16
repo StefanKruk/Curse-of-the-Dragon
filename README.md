@@ -19,7 +19,8 @@ and switchable on the title screen.
   the roads exit. Plazas hold a merchant, blacksmith, wizard, innkeeper and
   wandering villagers; houses (tavern, shop, smithy, tower, cottages) ring the
   square with doors to walk in through. Towns are sanctuaries: monsters will
-  not follow you in.
+  not follow you in, and the **fog of war lifts entirely** while you stand
+  inside one — the whole world is in sight and remembered.
 - **Seeded open world** — fBm value-noise biomes, road network and shrine, all
   generated deterministically from a seed string. Same seed, same world: share
   seeds or replay your own.

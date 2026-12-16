@@ -433,6 +433,50 @@ section("Smith upgrades");
     RL.Game.sellPrice({ kind: "armor", name: "X", def: 2 }));
 }
 
+// ---------------------------------------------------------------- city fog lift
+section("City fog lift");
+{
+  const st = RL.Game.newGame("fog-test", "warrior");
+  // spawn is at the gate, inside the sanctuary: fog must be off immediately
+  check("gate spawn reveals the whole map",
+    st.map.visible.every(v => v === 1) && st.map.explored.every(v => v === 1));
+
+  const town = st.map.towns[1];
+  st.player.x = town.x; st.player.y = town.y;
+  RL.Game.act(st, { type: "wait" });
+  check("standing in a city: whole map visible", st.map.visible.every(v => v === 1));
+
+  // step out into the wilds: fog of war returns
+  let wild = null;
+  for (let i = 0; i < 2000 && !wild; i++) {
+    const wx = 5 + (i * 37) % (RL.CFG.MAP_W - 10);
+    const wy = 5 + (i * 53) % (RL.CFG.MAP_H - 10);
+    if (!World.passAt(st.map, wx, wy)) continue;
+    if (RL.Game.inTown(st, wx, wy)) continue;
+    let near = false;
+    for (const t of st.map.towns) {
+      if (Math.max(Math.abs(wx - t.x), Math.abs(wy - t.y)) <= RL.CFG.TOWN_SAFE + 2) near = true;
+    }
+    if (!near) wild = { x: wx, y: wy };
+  }
+  check("found a wild spot outside every city", !!wild);
+  st.player.x = wild.x; st.player.y = wild.y;
+  RL.Game.act(st, { type: "wait" });
+  check("outside cities: fog of war applies again", !st.map.visible.every(v => v === 1));
+  let localVisible = false;
+  for (let dy = -2; dy <= 2; dy++) {
+    for (let dx = -2; dx <= 2; dx++) {
+      if (st.map.visible[World.idx(wild.x + dx, wild.y + dy)]) localVisible = true;
+    }
+  }
+  check("local vision still works outside", localVisible);
+
+  // re-entering a city lifts the fog again
+  st.player.x = st.map.towns[0].x; st.player.y = st.map.towns[0].y;
+  RL.Game.act(st, { type: "wait" });
+  check("re-entering a city lifts fog again", st.map.visible.every(v => v === 1));
+}
+
 // ---------------------------------------------------------------- town sanctuary
 section("Town sanctuary");
 {

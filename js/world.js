@@ -416,6 +416,16 @@
   };
 
   RL.World.computeFov = function (map, px, py, radius) {
+    // inside a walled city the fog lifts entirely: everything is in sight
+    // and remembered (cities are lit sanctuaries)
+    var towns = map.towns || [];
+    for (var ti = 0; ti < towns.length; ti++) {
+      if (cheb(px, py, towns[ti].x, towns[ti].y) <= CFG.TOWN_SAFE) {
+        map.visible.fill(1);
+        map.explored.fill(1);
+        return;
+      }
+    }
     var R = radius || CFG.FOV_RADIUS;
     map.visible.fill(0);
     var R2 = (R + 0.5) * (R + 0.5);

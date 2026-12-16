@@ -277,6 +277,15 @@
     } else {
       C.push({ t: t("st.mp") + "  [" + repeat("-", 12) + "] " + t("st.na"), c: "c-dim" });
     }
+    // skills the class carries, with their hotkeys and mana costs
+    var clsSpells = cls.spells;
+    for (var si = 0; si < clsSpells.length; si++) {
+      var sp = RL.SPELLS[clsSpells[si]];
+      C.push({
+        t: "[" + (si === 0 ? "q" : "e") + "] " + t(sp.name) + " " + sp.cost + t("bar.spell.mp"),
+        c: "c-mana",
+      });
+    }
     C.push({ t: "", c: "c-text" });
     C.push({ segs: [[t("stat.str") + " " + pad2(p.str), "c-stat"], ["  " + t("stat.dex") + " " + pad2(p.dex), "c-stat"]] });
     C.push({ segs: [[t("stat.int") + " " + pad2(p.int), "c-stat"], ["  " + t("stat.vit") + " " + pad2(p.vit), "c-stat"]] });
@@ -352,6 +361,16 @@
     var lines = [];
     if (p.points > 0) {
       lines.push(span(esc(pad(trunc(t("st.points", { n: p.points }), totalW), totalW)), "c-points"));
+    }
+    var clsSpells = RL.CLASSES[p.cls].spells;
+    if (clsSpells.length > 0) {
+      var spellLine = t("bar.spells") + ": ";
+      for (var si = 0; si < clsSpells.length; si++) {
+        var sp = RL.SPELLS[clsSpells[si]];
+        spellLine += (si > 0 ? "   " : "") + "[" + (si === 0 ? "q" : "e") + "] " +
+          t(sp.name) + " " + sp.cost + t("bar.spell.mp");
+      }
+      lines.push(span(esc(pad(trunc(spellLine, totalW), totalW)), "c-spellbar"));
     }
     lines.push(span(esc(pad(trunc(t("bar.help"), totalW), totalW)), "c-help"));
     el.helpbar.innerHTML = lines.join("\n");

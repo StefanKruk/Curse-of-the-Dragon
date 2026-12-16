@@ -138,6 +138,7 @@
     document.documentElement.lang = RL.lang;
     els.titleArt.textContent = renderBanner(t("title.line1")) + "\n" + renderBanner(t("title.line2"));
     els.titleTag.textContent = t("title.tag");
+    els.titleGoal.textContent = t("title.goal");
     els.seedLabel.textContent = t("title.seed");
     els.seedReroll.textContent = t("title.reroll");
     els.classLabel.textContent = t("title.class");
@@ -404,6 +405,7 @@
     RL.UI.init();
     els.titleArt = document.getElementById("title-art");
     els.titleTag = document.getElementById("title-tag");
+    els.titleGoal = document.getElementById("title-goal");
     els.titleFoot = document.getElementById("title-foot");
     els.seedInput = document.getElementById("seed-input");
     els.seedLabel = document.getElementById("seed-label");

@@ -57,7 +57,20 @@ pre {
   margin-bottom: 6px;
 }
 
-#title-tag { margin-bottom: 26px; }
+#title-tag { margin-bottom: 8px; }
+
+#title-goal {
+  color: var(--fg);
+  text-align: left;
+  white-space: pre-wrap;
+  max-width: 84ch;
+  margin-bottom: 22px;
+  padding: 6px 14px;
+  border-left: 2px solid var(--line);
+  border-right: 2px solid var(--line);
+}
+
+.c-goal { color: var(--fg); }
 
 #title-menu { width: 62ch; }
 
@@ -109,7 +122,23 @@ pre {
 
 #title-foot {
   margin-top: 26px;
-  white-space: pre;
+  white-space: pre-wrap;
+  text-align: center;
+  max-width: 92vw;
+}
+
+/* short windows: compact the title screen so nothing scrolls */
+@media (max-height: 800px) {
+  #screen-title { padding: 4px 0; }
+  #title-art { font-size: 68%; margin-bottom: 2px; }
+  #title-tag { margin-bottom: 3px; font-size: 90%; }
+  #title-goal { margin-bottom: 6px; font-size: 88%; padding: 2px 12px; }
+  .menu-label { margin: 6px 0 2px 8px; }
+  .menu-row { padding: 1px 8px; }
+  #class-list { margin-bottom: 2px; }
+  .class-row { padding: 1px 8px; }
+  #class-desc { margin: 3px 0 6px 8px; }
+  #title-foot { margin-top: 6px; }
 }
 
 .clickable { cursor: pointer; }
@@ -173,6 +202,7 @@ pre {
 .c-points  { color: var(--gold); font-weight: bold; }
 .c-topbar  { color: #8a919e; }
 .c-help    { color: var(--dim); }
+.c-spellbar { color: #61afef; }
 
 /* map */
 .c-black     { color: #07090d; }

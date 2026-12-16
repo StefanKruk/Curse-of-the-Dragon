@@ -314,6 +314,18 @@
         c: "c-mana",
       });
     }
+    // cooldown abilities: show remaining turns until ready
+    var clsAbs = cls.abilities || [];
+    for (var ai = 0; ai < clsAbs.length; ai++) {
+      var ab = RL.ABILITIES[clsAbs[ai]];
+      var readyAt = (p.cds || {})[clsAbs[ai]] || 0;
+      var left = readyAt - state.turn;
+      C.push({
+        t: "[" + (ai === 0 ? "q" : "e") + "] " + t(ab.name) +
+          (left > 0 ? " (" + left + ")" : " " + t("st.ready")),
+        c: left > 0 ? "c-dim" : "c-points",
+      });
+    }
     C.push({ t: "", c: "c-text" });
     C.push({ segs: [[t("stat.str") + " " + pad2(p.str), "c-stat"], ["  " + t("stat.dex") + " " + pad2(p.dex), "c-stat"]] });
     C.push({ segs: [[t("stat.int") + " " + pad2(p.int), "c-stat"], ["  " + t("stat.vit") + " " + pad2(p.vit), "c-stat"]] });
@@ -431,6 +443,18 @@
           t(sp.name) + " " + sp.cost + t("bar.spell.mp");
       }
       lines.push(span(esc(pad(trunc(spellLine, totalW), totalW)), "c-spellbar"));
+    }
+    var clsAbs = RL.CLASSES[p.cls].abilities || [];
+    if (clsAbs.length > 0) {
+      var abLine = t("bar.skills") + ": ";
+      for (var ai = 0; ai < clsAbs.length; ai++) {
+        var ab = RL.ABILITIES[clsAbs[ai]];
+        var readyAt = (p.cds || {})[clsAbs[ai]] || 0;
+        var left = readyAt - state.turn;
+        abLine += (ai > 0 ? "   " : "") + "[" + (ai === 0 ? "q" : "e") + "] " +
+          t(ab.name) + (left > 0 ? " (" + left + ")" : " " + t("st.ready"));
+      }
+      lines.push(span(esc(pad(trunc(abLine, totalW), totalW)), "c-points"));
     }
     lines.push(span(esc(pad(trunc(t("bar.help"), totalW), totalW)), "c-help"));
     if (RL.Sound && RL.Sound.muted()) {

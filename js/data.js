@@ -57,6 +57,7 @@
       weapon: { name: "Short Sword", dmg: [2, 5] },
       armor: { name: "Leather Armor", def: 2 },
       spells: [],
+      abilities: ["slam", "secondwind"],
       desc: "cls.warrior.desc",
     },
     rogue: {
@@ -65,6 +66,7 @@
       weapon: { name: "Dagger", dmg: [1, 4] },
       armor: { name: "Padded Vest", def: 1 },
       spells: [],
+      abilities: ["backstab", "vanish"],
       desc: "cls.rogue.desc",
     },
     mage: {
@@ -83,6 +85,18 @@
       spells: ["smite", "heal"],
       desc: "cls.cleric.desc",
     },
+  };
+
+  // ---------------- Cooldown abilities (Warrior & Rogue, no mana) ----------------
+  RL.ABILITIES = {
+    slam:       { name: "ability.slam",       key: "q", cd: 8,
+                  desc: "Crack the nearest adjacent foe for double melee damage." },
+    secondwind: { name: "ability.secondwind", key: "e", cd: 12,
+                  desc: "Catch your breath and recover a quarter of your max HP." },
+    backstab:   { name: "ability.backstab",   key: "q", cd: 6,
+                  desc: "Guaranteed triple melee damage on an adjacent foe." },
+    vanish:     { name: "ability.vanish",     key: "e", cd: 10,
+                  desc: "Melt into the shadows: nearby foes lose your trail." },
   };
 
   // ---------------- Spells ----------------

@@ -51,8 +51,14 @@ and switchable on the title screen.
 - **Save & continue** — one-click save to `localStorage` (plus autosaves every
   30 turns and on page close). Continue your run from the title screen later.
   Permadeath: dying deletes the save.
-- **4 classes** — Warrior, Rogue, Mage, Cleric, each with distinct stats,
-  starting gear and (for Mage & Cleric) spells.
+- **4 classes, 4 distinct playstyles** — every class carries two skills:
+  - **Warrior** — tanky bruiser: **Mighty Slam** (double melee damage) and
+    **Second Wind** (recover 25% max HP), on cooldowns.
+  - **Rogue** — slippery striker: **Backstab** (guaranteed triple damage) and
+    **Vanish** (nearby foes lose aggro), plus high dodge and +50% gold.
+  - **Mage** — **Fire Bolt** from afar and **Heal**, powered by mana.
+  - **Cleric** — **Smite** and **Heal**, a balanced holy warrior.
+  Cooldown abilities tick down live in the status panel and help bar.
 - **Leveling & stat training** — kill monsters for XP; each level grants 3 stat
   points you spend on Strength, Dexterity, Intelligence or Vitality.
 - **5 languages** — EN / IT / FR / DE / NL with EN fallback; auto-detected and
@@ -87,7 +93,7 @@ so it also runs straight from the filesystem.
 | Arrows / WASD / `hjkl` / `yubn` | Move (8 directions); bump a monster to attack |
 | Bump an NPC | Talk / open shop / inn |
 | `.` or `Space` | Wait one turn |
-| `q` / `e` | Cast spell 1 / spell 2 (Mage & Cleric) |
+| `q` / `e` | Skill 1 / skill 2 — spells (mana) or abilities (cooldown) |
 | `i` | Inventory (number keys use / equip) |
 | `g` | Equipment menu — all gear slots, types & totals (`1-5` equip best spare) |
 | `t` | Training — spend stat points |

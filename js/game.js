@@ -993,6 +993,106 @@
     return false;
   }
 
+  // ---------------------------------------------------------------- abilities
+  /* Cooldown skills for classes without mana (Warrior, Rogue).
+     state.player.cds maps abilityId -> turn it becomes usable again. */
+  Game.abilityReady = function (state, abilityId) {
+    var cds = state.player.cds;
+    return !cds || !cds[abilityId] || state.turn >= cds[abilityId];
+  };
+
+  function adjacentFoe(state) {
+    var p = state.player;
+    var best = null, bestD = 99;
+    for (var i = 0; i < state.monsters.length; i++) {
+      var m = state.monsters[i];
+      if (m.hp <= 0) continue;
+      var dd = cheb(m.x, m.y, p.x, p.y);
+      if (dd <= 1 && dd < bestD) { bestD = dd; best = m; }
+    }
+    return best;
+  }
+
+  function doAbility(state, abilityId) {
+    var cls = RL.CLASSES[state.player.cls];
+    if (!cls.abilities || cls.abilities.indexOf(abilityId) === -1) return false;
+    var ab = RL.ABILITIES[abilityId];
+    if (!ab) return false;
+    var p = state.player;
+    if (!Game.abilityReady(state, abilityId)) {
+      var left = p.cds[abilityId] - state.turn;
+      Game.log(state, RL.t("log.notready", { name: RL.t(ab.name), t: left }), "dim");
+      return false;
+    }
+    var rng = state.rng;
+    var d = Game.derived(state);
+
+    if (abilityId === "slam") {
+      var foe = adjacentFoe(state);
+      if (!foe) {
+        Game.log(state, RL.t("log.noslam"), "dim");
+        return false; // no target: free, cooldown not spent
+      }
+      var sdmg = rng.range(d.melee[0], d.melee[1]) * 2;
+      foe.hp -= sdmg;
+      foe.aggro = true;
+      p.cds = p.cds || {};
+      p.cds.slam = state.turn + ab.cd;
+      if (foe.hp <= 0) { sfx("kill"); killMonster(state, foe, "lead.slam"); }
+      else { sfx("crit"); Game.log(state, RL.t("log.slam", { m: Game.monsterName(foe), d: sdmg }), "spell"); }
+      return true;
+    }
+
+    if (abilityId === "secondwind") {
+      var maxHp = Game.derived(state).maxHp;
+      var amt = Math.min(maxHp - p.hp, Math.floor(maxHp * 0.25) + 5);
+      p.hp += amt;
+      p.cds = p.cds || {};
+      p.cds.secondwind = state.turn + ab.cd;
+      sfx("heal");
+      Game.log(state, RL.t("log.secondwind", { h: amt }), "good");
+      return true;
+    }
+
+    if (abilityId === "backstab") {
+      var tgt = adjacentFoe(state);
+      if (!tgt) {
+        Game.log(state, RL.t("log.noslam"), "dim");
+        return false;
+      }
+      var bdmg = rng.range(d.melee[0], d.melee[1]) * 3;
+      tgt.hp -= bdmg;
+      tgt.aggro = true;
+      p.cds = p.cds || {};
+      p.cds.backstab = state.turn + ab.cd;
+      if (tgt.hp <= 0) { sfx("kill"); killMonster(state, tgt, "lead.backstab"); }
+      else { sfx("crit"); Game.log(state, RL.t("log.backstab", { m: Game.monsterName(tgt), d: bdmg }), "spell"); }
+      return true;
+    }
+
+    if (abilityId === "vanish") {
+      var cleared = 0;
+      for (var j = 0; j < state.monsters.length; j++) {
+        var mm = state.monsters[j];
+        if (mm.hp <= 0 || !mm.aggro) continue;
+        if (cheb(mm.x, mm.y, p.x, p.y) > 8) continue;
+        mm.aggro = false;
+        cleared++;
+      }
+      if (!cleared) {
+        Game.log(state, RL.t("log.vanishnone"), "dim");
+        return false;
+      }
+      p.cds = p.cds || {};
+      p.cds.vanish = state.turn + ab.cd;
+      sfx("cast");
+      Game.log(state, RL.t("log.vanish", { n: cleared }), "spell");
+      return true;
+    }
+    return false;
+  }
+  Game.doAbility = doAbility;
+
   // ---------------------------------------------------------------- monsters & npcs
   function monsterAttack(state, m) {
     var rng = state.rng, p = state.player;
@@ -1187,13 +1287,15 @@
     }
   }
 
-  /* Player actions: {type:"move",dx,dy} | {type:"wait"} | {type:"cast",spell} */
+  /* Player actions: {type:"move",dx,dy} | {type:"wait"} | {type:"cast",spell}
+     | {type:"ability",ability:id} */
   Game.act = function (state, action) {
     if (state.over) return false;
     var acted = false;
     if (action.type === "move") acted = doMove(state, action.dx, action.dy);
     else if (action.type === "wait") acted = true;
     else if (action.type === "cast") acted = doCast(state, action.spell);
+    else if (action.type === "ability") acted = doAbility(state, action.ability);
     if (acted && !state.over) endTurn(state);
     return acted;
   };

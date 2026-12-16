@@ -87,10 +87,19 @@
 
   function renderClassDesc() {
     var c = RL.CLASSES[selectedClass];
-    var spells = c.spells.length
-      ? t("cls.spells") + ": " + c.spells.map(function (s) { return t(RL.SPELLS[s].name); }).join(", ")
-      : t("cls.nospells");
-    els.classDesc.textContent = t(c.desc) + "\n\n" + spells;
+    var lines = [];
+    if (c.spells.length) {
+      lines.push(t("cls.spells") + ": " + c.spells.map(function (s) {
+        return t(RL.SPELLS[s].name);
+      }).join(", "));
+    }
+    if (c.abilities && c.abilities.length) {
+      lines.push(t("cls.skills") + ": " + c.abilities.map(function (a) {
+        return t(RL.ABILITIES[a].name) + " [" + RL.ABILITIES[a].key.toUpperCase() + ", " +
+          t("cls.cool", { n: RL.ABILITIES[a].cd }) + "]";
+      }).join(" · "));
+    }
+    els.classDesc.textContent = t(c.desc) + "\n\n" + (lines.join("\n") || t("cls.nospells"));
   }
 
   function renderLangRow() {
@@ -320,9 +329,12 @@
     }
 
     if (lk === "q" || lk === "e") {
-      var spells = RL.CLASSES[state.player.cls].spells;
-      var spell = lk === "q" ? spells[0] : spells[1];
-      if (spell) { e.preventDefault(); act({ type: "cast", spell: spell }); }
+      var cls = RL.CLASSES[state.player.cls];
+      var spell = lk === "q" ? cls.spells[0] : cls.spells[1];
+      if (spell) { e.preventDefault(); act({ type: "cast", spell: spell }); return; }
+      var abs = cls.abilities || [];
+      var ability = lk === "q" ? abs[0] : abs[1];
+      if (ability) { e.preventDefault(); act({ type: "ability", ability: ability }); }
       return;
     }
     if (lk === "i" || key === "I") { e.preventDefault(); RL.UI.showOverlay("inventory"); return; }

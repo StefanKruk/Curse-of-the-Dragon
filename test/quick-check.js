@@ -96,5 +96,19 @@ check("kill message has no raw placeholders", last.indexOf("{") === -1 && last.i
   check("worse spare stays", st.player.inv.some(i => i.name === "Boots A"));
 }
 
+// class skills: warrior slam + rogue backstab with cooldowns
+{
+  const st = RL.Game.newGame("qc-skills", "warrior");
+  st.monsters = st.monsters.filter(m => Math.max(Math.abs(m.x - st.player.x), Math.abs(m.y - st.player.y)) > 4);
+  st.monsters.push({ id: 99001, type: "orc", x: st.player.x + 1, y: st.player.y, hp: 500, maxHp: 500, dmg: [0, 1], xp: 5, evd: 0, aggro: false, phase: 0, elite: false });
+  const d = RL.Game.derived(st);
+  const foe = st.monsters.find(m => m.id === 99001);
+  const before = foe.hp;
+  RL.Game.act(st, { type: "ability", ability: "slam" });
+  check("slam hits for 2x melee", before - foe.hp >= d.melee[0] * 2);
+  RL.Game.act(st, { type: "ability", ability: "slam" });
+  check("slam blocked by cooldown", st.player.cds.slam > st.turn);
+}
+
 console.log(fails === 0 ? "QUICK CHECK PASSED" : "QUICK CHECK FAILED");
 process.exit(fails === 0 ? 0 : 1);

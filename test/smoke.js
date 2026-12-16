@@ -203,6 +203,104 @@ section("i18n");
   RL.lang = saved;
 }
 
+// ---------------------------------------------------------------- class skills
+section("Class skills (cooldown abilities)");
+{
+  // every class now has exactly two skills, all referencing real definitions
+  const classKeys = Object.keys(RL.CLASSES);
+  let kitOk = true, known = true;
+  for (const k of classKeys) {
+    const c = RL.CLASSES[k];
+    if ((c.spells.length + (c.abilities || []).length) !== 2) kitOk = false;
+    for (const a of c.abilities || []) if (!RL.ABILITIES[a]) known = false;
+    for (const s of c.spells) if (!RL.SPELLS[s]) known = false;
+  }
+  check("every class carries exactly 2 skills", kitOk);
+  check("all skill ids resolve", known);
+
+  const st = RL.Game.newGame("skills-test", "warrior");
+  const p = st.player;
+  // dummy foe next to the player
+  const m = { id: 99999, type: "orc", x: p.x + 1, y: p.y, hp: 500, maxHp: 500, dmg: [0, 1], xp: 5, evd: 0, aggro: false, phase: 0, elite: false };
+  st.monsters.push(m);
+  // keep other monsters away so the test is deterministic
+  st.monsters = st.monsters.filter(mm => mm.id === 99999);
+  const d = RL.Game.derived(st);
+
+  // --- Mighty Slam: double melee damage, cooldown enforced
+  const hpBefore = m.hp;
+  RL.Game.act(st, { type: "ability", ability: "slam" });
+  const dealt = hpBefore - m.hp;
+  check("slam deals 2x melee damage", dealt >= d.melee[0] * 2 && dealt <= d.melee[1] * 2,
+    "dealt=" + dealt);
+  // the cooldown is stamped on the acting turn; act() then advances the turn
+  check("slam sets its cooldown", p.cds && p.cds.slam === st.turn - 1 + RL.ABILITIES.slam.cd);
+  m.hp = 500;
+  RL.Game.act(st, { type: "ability", ability: "slam" });
+  check("slam on cooldown is refused (free action)", m.hp === 500);
+  const msgsBefore = st.msgs.length;
+  RL.Game.act(st, { type: "ability", ability: "slam" });
+  check("cooldown refusal is logged", st.msgs.length > msgsBefore);
+
+  // --- Second Wind: heals ~25% max HP, cooldown enforced
+  p.hp = 1;
+  const maxHp = RL.Game.derived(st).maxHp;
+  RL.Game.act(st, { type: "ability", ability: "secondwind" });
+  check("secondwind heals a quarter of max HP",
+    p.hp >= 1 + Math.floor(maxHp * 0.25) && p.hp <= 1 + Math.floor(maxHp * 0.25) + 5);
+  check("secondwind sets its cooldown", p.cds.secondwind === st.turn - 1 + RL.ABILITIES.secondwind.cd);
+  const hpAfterHeal = p.hp;
+  p.hp = 1; // force low again; cooldown must still block
+  RL.Game.act(st, { type: "ability", ability: "secondwind" });
+  check("secondwind on cooldown is refused", p.hp === 1 && hpAfterHeal > 1);
+
+  // --- class gating: mage cannot slam
+  const st2 = RL.Game.newGame("skills-gate", "mage");
+  check("wrong class cannot use the ability",
+    RL.Game.act(st2, { type: "ability", ability: "slam" }) === false);
+  check("unknown ability id refused",
+    RL.Game.act(st, { type: "ability", ability: "hurtsfun" }) === false);
+
+  // --- Backstab: triple damage, guaranteed
+  const st3 = RL.Game.newGame("skills-rogue", "rogue");
+  const p3 = st3.player;
+  st3.monsters = st3.monsters.filter(mm => {
+    const far = Math.max(Math.abs(mm.x - p3.x), Math.abs(mm.y - p3.y)) > 4;
+    return far;
+  });
+  const m3 = { id: 99998, type: "rat", x: p3.x + 1, y: p3.y, hp: 500, maxHp: 500, dmg: [0, 1], xp: 5, evd: 0, aggro: false, phase: 0, elite: false };
+  st3.monsters.push(m3);
+  const d3 = RL.Game.derived(st3);
+  const hp3 = m3.hp;
+  RL.Game.act(st3, { type: "ability", ability: "backstab" });
+  const dealt3 = hp3 - m3.hp;
+  check("backstab deals 3x melee damage", dealt3 >= d3.melee[0] * 3 && dealt3 <= d3.melee[1] * 3,
+    "dealt=" + dealt3);
+  check("backstab sets its cooldown", p3.cds.backstab === st3.turn - 1 + RL.ABILITIES.backstab.cd);
+
+  // --- Vanish: clears nearby aggro, refuses when nobody tracks you
+  const st4 = RL.Game.newGame("skills-vanish", "rogue");
+  const p4 = st4.player;
+  st4.monsters = st4.monsters.filter(mm => Math.max(Math.abs(mm.x - p4.x), Math.abs(mm.y - p4.y)) > 8);
+  check("vanish with nobody nearby is refused",
+    RL.Game.act(st4, { type: "ability", ability: "vanish" }) === false);
+  const chasers = [];
+  for (let i = 0; i < 3; i++) {
+    chasers.push({ id: 90000 + i, type: "orc", x: p4.x + 1 + i, y: p4.y, hp: 30, maxHp: 30, dmg: [2, 5], xp: 5, evd: 5, aggro: true, phase: 0, elite: false });
+  }
+  st4.monsters.push(...chasers);
+  RL.Game.act(st4, { type: "ability", ability: "vanish" });
+  check("vanish clears nearby aggro", chasers.every(c => c.aggro === false));
+  check("vanish sets its cooldown", p4.cds.vanish === st4.turn - 1 + RL.ABILITIES.vanish.cd);
+
+  // cooldowns tick with turns
+  const st5 = RL.Game.newGame("skills-tick", "warrior");
+  st5.player.cds = { slam: st5.turn + 3 };
+  check("ability reports not ready during cooldown", RL.Game.abilityReady(st5, "slam") === false);
+  for (let i = 0; i < 4; i++) RL.Game.act(st5, { type: "wait" });
+  check("ability ready again after the cooldown passes", RL.Game.abilityReady(st5, "slam") === true);
+}
+
 // ---------------------------------------------------------------- leveling
 section("Leveling & stats");
 {
@@ -606,6 +704,10 @@ section("i18n coverage for gear & materials");
     "help.mat", "help.m1", "help.m2", "help.m3",
     "gear.title", "st.empty", "gear.stats", "gear.mats", "gear.hint", "gear.close",
     "help.cgear", "help.csound", "log.soundon", "log.soundoff", "bar.muted",
+    "ability.slam", "ability.secondwind", "ability.backstab", "ability.vanish",
+    "cls.skills", "cls.cool", "bar.skills", "st.ready",
+    "log.slam", "log.backstab", "log.secondwind", "log.vanish", "log.vanishnone",
+    "log.noslam", "log.notready", "lead.slam", "lead.backstab",
   ];
   const saved = RL.lang;
   const missing = [];
@@ -656,8 +758,11 @@ section("Random bot simulation (invariants)");
           } else if (roll < 0.95) {
             RL.Game.act(st, { type: "wait" });
           } else {
-            const spells = RL.CLASSES[st.player.cls].spells;
-            if (spells.length) RL.Game.act(st, { type: "cast", spell: spells[r.int(spells.length)] });
+            // use whatever skills this class has: mana spells or cooldown abilities
+            const clsDef = RL.CLASSES[st.player.cls];
+            const opts = clsDef.spells.map(s => ({ type: "cast", spell: s }))
+              .concat((clsDef.abilities || []).map(a => ({ type: "ability", ability: a })));
+            if (opts.length) RL.Game.act(st, opts[r.int(opts.length)]);
             else if (st.player.inv.length) RL.Game.useItem(st, r.int(st.player.inv.length));
           }
           // drink a healing potion when hurt, so runs last long enough to

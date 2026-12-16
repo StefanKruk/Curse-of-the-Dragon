@@ -502,7 +502,7 @@
     // persistent audio state, so the M/X toggles are always verifiable
     var soundOn = !RL.Sound.muted();
     C.push({
-      t: "[m] " + t("st.sound") + ": " + (soundOn ? t("menu.on") : t("menu.off")),
+      t: t("st.sound") + " (Esc 3): " + (soundOn ? t("menu.on") : t("menu.off")),
       c: soundOn ? "c-gold" : "c-dim",
     });
     var musicOn2 = RL.Music.enabled();
@@ -562,25 +562,24 @@
     var phaseSeg = t("phase." + phaseName);
     var phaseCls = phaseIdx === 3 ? "c-night" : phaseIdx === 2 ? "c-dusk"
       : phaseIdx === 0 ? "c-dawn" : "c-gold";
-    // audio state rides in the top bar: always visible, never clipped.
-    var soundOn = !RL.Sound.muted();
+    // music state rides in the top bar (sound lives in the stats panel):
+    // placed before seg3 so narrow-window truncation cuts ring/turn first
     var musicOn = RL.Music.enabled();
-    var audioSound = "[m] " + (soundOn ? t("menu.on") : t("menu.off"));
-    var audioMusic = "[x] " + (musicOn ? t("menu.on") : t("menu.off"));
-    var plain = seg1 + region + "   " + phaseSeg + "   " + audioSound + "   " + audioMusic + seg3;
+    var audioMusic = "[x] " + t("st.music") + ": " + (musicOn ? t("menu.on") : t("menu.off"));
+    var plain = seg1 + region + "   " + phaseSeg + "   " + audioMusic + seg3;
     var segs;
     if (plain.length <= totalW) {
       segs = [
         [seg1, "c-topbar"],
         [region, bio.cls],
         ["   " + phaseSeg, phaseCls],
-        ["   " + audioSound, soundOn ? "c-gold" : "c-dim"],
         ["   " + audioMusic, musicOn ? "c-gold" : "c-dim"],
         [seg3, "c-topbar"],
       ];
     } else {
-      // narrow window: drop the region coloring and truncate the whole line
-      segs = [[trunc(plain, totalW), "c-topbar"]];
+      // narrow window: drop region coloring, then the phase (the stats panel
+      // repeats both), so the music state stays fully readable
+      segs = [[trunc(seg1 + region + "   " + audioMusic + seg3, totalW), "c-topbar"]];
     }
     el.topbar.innerHTML = linesToHtml([{ segs: segs }]);
   };

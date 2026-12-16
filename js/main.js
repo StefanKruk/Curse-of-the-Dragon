@@ -375,10 +375,9 @@
     var lk = key.length === 1 ? key.toLowerCase() : key;
 
     if (lk === "m" || key === "M") {
+      // M opens the map (journal); sound lives in the Esc menu now
       e.preventDefault();
-      var muted = RL.Sound.toggle();
-      RL.Game.log(state, t(muted ? "log.soundoff" : "log.soundon"), "dim");
-      RL.UI.renderAll(state);
+      RL.UI.showOverlay("journal");
       return;
     }
     if (lk === "x" || key === "X") {
@@ -531,14 +530,17 @@
       return;
     }
     if (name === "journal") {
-      // Esc or the o hotkey that opened it closes the map again
-      if (key === "Escape" || key === "o" || key === "O") { RL.UI.hideOverlay(); return; }
+      // Esc or the hotkey that opened it (o / m) closes the map again
+      if (key === "Escape" || key === "o" || key === "O" || key === "m" || key === "M") {
+        RL.UI.hideOverlay();
+        return;
+      }
       return;
     }
     if (name === "menu") {
       if (key === "Escape") { RL.UI.hideOverlay(); return; }
       // audio toggles work from the menu too, matching the M/X hotkeys
-      if (key === "m" || key === "M") { RL.Sound.toggle(); RL.UI.renderOverlay(); return; }
+      if (key === "m" || key === "M") { RL.UI.showOverlay("journal"); return; }
       if (key === "x" || key === "X") { RL.Music.toggle(); RL.UI.renderOverlay(); return; }
       if (key === "1") {
         doManualSave(); // logs + re-renders, menu stays open
@@ -555,7 +557,12 @@
         }
         return;
       }
-      if (key === "3") { RL.Sound.toggle(); RL.UI.renderOverlay(); return; }
+      if (key === "3") {
+        var muted3 = RL.Sound.toggle();
+        RL.Game.log(state, t(muted3 ? "log.soundoff" : "log.soundon"), "dim");
+        RL.UI.renderOverlay();
+        return;
+      }
       if (key === "4") { RL.Music.toggle(); RL.UI.renderOverlay(); return; }
       if (key === "5") { RL.UI.showOverlay("journal"); return; }
       if (key === "6") { RL.UI.showOverlay("achv"); return; }

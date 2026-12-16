@@ -172,9 +172,9 @@ so it also runs straight from the filesystem.
 | `g` | Equipment menu — all gear slots, types & totals (`1-5` equip best spare) |
 | `t` | Training — spend stat points |
 | `S` / `L` | Save / load |
-| `M` | Sound effects on/off |
+| `M` / `o` | Map / journal |
 | `X` | Music on/off |
-| `Esc` | Menu — save, load, sound & music |
+| `Esc` | Menu — save, load, sound (option 3) & music |
 | `?` | Help |
 | `L` (title) | Cycle language |
 

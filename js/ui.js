@@ -333,16 +333,18 @@
       ? { t: t("st.points", { n: p.points }), c: "c-points" }
       : { t: t("st.points0", { n: 0 }), c: "c-dim" });
     C.push({ t: "", c: "c-text" });
+    // effective stats everywhere (base + upgrades) - what you see is what
+    // you actually fight with
     var wPlus = p.weapon ? (p.weapon.plus || 0) : 0;
     C.push({
       t: ") " + (p.weapon
-        ? p.weapon.name + " (" + p.weapon.dmg[0] + "-" + p.weapon.dmg[1] + (wPlus ? " +" + wPlus : "") + ")"
+        ? p.weapon.name + " (" + (p.weapon.dmg[0] + wPlus) + "-" + (p.weapon.dmg[1] + wPlus) + ")"
         : t("st.fist")),
       c: "c-equip",
     });
     C.push({
       t: "[ " + (p.armor
-        ? p.armor.name + " (" + p.armor.def + (p.armor.plus ? " +" + p.armor.plus : "") + ")"
+        ? p.armor.name + " (" + (p.armor.def + (p.armor.plus || 0)) + ")"
         : t("st.noarmor")),
       c: "c-equip",
     });
@@ -352,7 +354,7 @@
       var sg = p[RL.GEAR_SLOTS[sgi]];
       if (sg) {
         C.push({
-          t: SLOT_ICON[RL.GEAR_SLOTS[sgi]] + " " + sg.name + " (" + sg.def + (sg.plus ? " +" + sg.plus : "") + ")",
+          t: SLOT_ICON[RL.GEAR_SLOTS[sgi]] + " " + sg.name + " (" + (sg.def + (sg.plus || 0)) + ")",
           c: "c-equip",
         });
       } else {
@@ -508,13 +510,18 @@
         var label = (i + 1) + ". " + itemName(it) +
           ((it.count || 1) > 1 ? " ×" + it.count : "") + slotTag(it);
         var extra = "";
+        var itPlus = it.plus || 0;
         if (it.kind === "weapon") {
-          extra = " (" + it.dmg[0] + "-" + it.dmg[1] + " " + t("shop.dmg") + (it.plus ? " +" + it.plus : "") + ")";
-          if (state.player.weapon) extra += "  [" + t("shop.now") + ": " + state.player.weapon.dmg[0] + "-" + state.player.weapon.dmg[1] + "]";
+          extra = " (" + (it.dmg[0] + itPlus) + "-" + (it.dmg[1] + itPlus) + " " + t("shop.dmg") + ")";
+          if (state.player.weapon) {
+            var wp2 = state.player.weapon.plus || 0;
+            extra += "  [" + t("shop.now") + ": " +
+              (state.player.weapon.dmg[0] + wp2) + "-" + (state.player.weapon.dmg[1] + wp2) + "]";
+          }
         } else if (it.kind === "armor" || it.kind === "gear") {
-          extra = " (" + it.def + " " + t("shop.def") + (it.plus ? " +" + it.plus : "") + ")";
+          extra = " (" + (it.def + itPlus) + " " + t("shop.def") + ")";
           var nowWorn = it.kind === "gear" ? state.player[it.slot] : state.player.armor;
-          if (nowWorn) extra += "  [" + t("shop.now") + ": " + nowWorn.def + "]";
+          if (nowWorn) extra += "  [" + t("shop.now") + ": " + (nowWorn.def + (nowWorn.plus || 0)) + "]";
         }
         extra += "   ~" + RL.Game.sellPrice(it) + "g";
         var col = (it.kind === "weapon" || it.kind === "armor" || it.kind === "gear") ? "c-equip"
@@ -622,11 +629,11 @@
           var eCost = RL.Game.upgradeCost(eIt);
           var eHave = RL.Game.countMat(state, eCost.mat);
           var canDo = eHave >= eCost.mats && state.player.gold >= eCost.gold;
-          // show exactly how much stronger the upgrade makes the piece
+          // current effective stats → next level's, upgrades included
           var gain = eIt.kind === "weapon"
-            ? t("shop.dmg") + " " + eIt.dmg[0] + "-" + eIt.dmg[1] +
-              " → " + (eIt.dmg[0] + 1) + "-" + (eIt.dmg[1] + 1)
-            : t("shop.def") + " " + eIt.def + " → " + (eIt.def + 1);
+            ? t("shop.dmg") + " " + (eIt.dmg[0] + ePlus) + "-" + (eIt.dmg[1] + ePlus) +
+              " → " + (eIt.dmg[0] + ePlus + 1) + "-" + (eIt.dmg[1] + ePlus + 1)
+            : t("shop.def") + " " + (eIt.def + ePlus) + " → " + (eIt.def + ePlus + 1);
           S.push({
             t: " " + (u + 1) + ". " + eIt.name + " [" + t(ent.label) + "] " + gain +
               "   " + eCost.mats + "× " + RL.t(RL.MATERIALS[eCost.mat].nameKey) + ", " + eCost.gold + "g",
@@ -665,8 +672,11 @@
             : w.kind === "weapon" ? state.player.weapon
             : w.kind === "armor" ? state.player.armor : null;
           if (cmpWith) {
+            var cPlus = cmpWith.plus || 0;
             cmp = "  [" + t("shop.now") + ": " +
-              (w.kind === "weapon" ? cmpWith.dmg[0] + "-" + cmpWith.dmg[1] : cmpWith.def) + "]";
+              (w.kind === "weapon"
+                ? (cmpWith.dmg[0] + cPlus) + "-" + (cmpWith.dmg[1] + cPlus)
+                : cmpWith.def + cPlus) + "]";
           }
           var col2 = wearable ? "c-equip"
             : w.kind === "potion" ? (w.ptype === "heal" ? "c-heal" : w.ptype === "mana" ? "c-mana" : "c-boon")

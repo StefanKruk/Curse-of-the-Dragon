@@ -1020,6 +1020,9 @@
         }
         if (jbm) setMark(jbm.x, jbm.y, "!", "c-points");
       }
+      // your own tile: a bright "@" so "where am I" is instant on the map.
+      // Set last, it overrides any waypoint on the same cell.
+      setMark(state.player.x, state.player.y, "@", "c-player");
       for (var jy = 0; jy < DH; jy++) {
         var jsegs = [], jRunCls = null, jRunText = "";
         for (var jx = 0; jx < DW; jx++) {

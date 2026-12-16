@@ -9,6 +9,10 @@ Translated into **English, Italian, French, German and Dutch** (with automatic
 fallback to English for anything missing), detected from your browser language
 and switchable on the title screen.
 
+Code structure, the patterns used (storage adapter, event bus, registries,
+command tables, object-based schema) and step-by-step extension recipes live
+in [ARCHITECTURE.md](ARCHITECTURE.md).
+
 ## Features
 
 - **100% ASCII, full color UI** — a seamless 320×200 open world rendered in

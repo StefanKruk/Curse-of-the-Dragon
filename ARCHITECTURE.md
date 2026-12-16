@@ -1,0 +1,71 @@
+# Architecture
+
+How this project is put together, and how to extend it without touching
+anything you shouldn't.
+
+## Hard rules (do not break)
+
+- **No build step, no dependencies.** Plain `<script>` tags, IIFE modules on a
+  `window.RL` namespace. The game must keep working from `file://`.
+- **Fixed load order** in `index.html`:
+  `rng → storage → events → i18n → sound → music → data → schema →
+  achievements/core → achievements/* → world → game → save → ui → main`.
+  A new `js/` file must be inserted there in dependency order.
+- **DOM-free rule core.** `rng, storage, events, i18n, sound, music, data,
+  schema, achievements, world, game, save` run headless under node. Only
+  `ui.js` and `main.js` touch the DOM.
+- **Five languages.** Every user-facing string lives in all of
+  `en/it/fr/de/nl` in `js/i18n.js`; the smoke suite fails if a key is missing
+  in any language.
+- **Seed determinism.** Same seed → same world, same stock, same combat.
+  Never use `Math.random()` in the core; use the seeded streams.
+- **Tests after logic changes:** `node test/quick-check.js` and
+  `node test/smoke.js`.
+
+## Patterns in use
+
+| Pattern | Where | What it gives you |
+|---|---|---|
+| Module (IIFE + namespace) | every `js/` file | no globals leaking, load-order control |
+| Repository/adapter | `js/storage.js` (`RL.Storage`) | single gateway to localStorage: safe get/set, raw strings, key registry |
+| Observer/pub-sub | `js/events.js` (`RL.Events`) | core emits, browser reacts; e.g. `achv:unlocked` → log + sfx in `main.js` |
+| Registry | `js/achievements/*`, `UI.overlays` in `ui.js` | add a thing = add a file/entry, no edits to dispatchers |
+| Command | `Game.act(state, {type, ...})`, `OVERLAY_KEYS` in `main.js` | actions and overlay keys are data, not if/else chains |
+| Factory | item builders in `game.js` (`weaponItem`, `potionItem`, …) | one place per object recipe |
+| Schema/contract | `js/schema.js` (`RL.Schema`) | data objects defined as objects: `SchemaType` instances with prototype methods, frozen field descriptor objects, `Object.keys`/`Object.hasOwn` enumeration |
+
+## The schema
+
+`RL.Schema.types` holds one `SchemaType` object per data object (`state`,
+`player`, `monster`, `map`, `npc`, `shop`, `node`, `dungeon`, `groundItem`,
+`save`). Each instance's `fields` is a **frozen plain object** mapping field
+name → descriptor object (`{ type, optional?, nullable? }`; shorthand strings
+are normalized to that shape). `RL.Schema.validateState(state)` and
+`validateSave(payload)` run in the smoke suite, so a field that appears,
+moves or disappears fails the tests instead of a save migration. JSDoc
+typedefs at the top of `schema.js` are the human-readable twin.
+
+## Extension recipes
+
+- **New achievement:** create `js/achievements/<id>.js` registering
+  `{ id, nameKey, goal, progress(state), check(state) }`, add its
+  `<script>` tag, add `achv.<id>` in five languages, add the key to the smoke
+  coverage list. No engine or UI edits.
+- **New overlay/screen:** register a controller in `ui.js`
+  (`UI.registerOverlay(name, { lines(o, state, CW) })`) and a key handler in
+  `main.js` (`OVERLAY_KEYS[name]`). One place each.
+- **New item kind:** add a factory in `game.js`, extend the `groundItem`
+  schema in `js/schema.js`, translate names in `js/i18n.js`.
+- **New language key:** add to all five tables + the smoke coverage list.
+- **Persisted state change:** bump nothing if additive — add the field with a
+  default in `save.js`'s migrate/read path; bump `SAVE_VERSION` only when old
+  payloads become unreadable, and keep them loadable via migration.
+
+## Testing
+
+- `test/quick-check.js` — fast targeted checks (seconds).
+- `test/smoke.js` — full suite: world invariants, i18n coverage, schema
+  validation, save migration, achievement engine, storage adapter, event bus,
+  randomized bot games (12 runs, zero-crash + invariant assertions).
+- Both harnesses `require()` the modules in load order; new files must be
+  added to both lists.

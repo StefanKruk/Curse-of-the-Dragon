@@ -1044,6 +1044,23 @@
       lines = J;
     }
 
+    else if (o.name === "achv") {
+      var A = [];
+      var alist = RL.ACHV_LIST || [];
+      for (var ai2 = 0; ai2 < alist.length; ai2++) {
+        var aid = alist[ai2];
+        var aun = !!RL.Achievements.unlocked[aid];
+        A.push({ t: (aun ? "[x] " : "[ ] ") + t("achv." + aid), c: aun ? "c-gold" : "c-dim" });
+      }
+      A.push({ t: "", c: "c-text" });
+      A.push({
+        t: t("achv.line", { n: RL.Achievements.count(), score: RL.Achievements.getScore() }),
+        c: "c-gold",
+      });
+      A.push({ t: t("achv.close"), c: "c-dim" });
+      lines = boxLines(t("achv.title"), A, CW, "c-border");
+    }
+
     else if (o.name === "menu") {
       var M = [];
       M.push({ t: " 1. " + t("menu.save"), c: "c-equip" });
@@ -1071,6 +1088,7 @@
         c: mMusicOn ? "c-gold" : "c-dim",
       });
       M.push({ t: " 5. " + t("menu.journal"), c: "c-equip" });
+      M.push({ t: " 6. " + t("menu.achv"), c: "c-equip" });
       M.push({ t: "", c: "c-text" });
       M.push({ t: t("menu.hint"), c: "c-dim" });
       lines = boxLines(t("menu.title"), M, CW, "c-border");

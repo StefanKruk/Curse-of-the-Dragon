@@ -248,6 +248,10 @@
   // One named sigil per arc boss; the Star Shrine seal opens at three.
   RL.SIGIL_COUNT = 3;
 
+  // ---------------- Achievements ----------------
+  // ids match the unlock() calls in game.js; names live in i18n (achv.<id>).
+  RL.ACHV_LIST = ["firstkill", "unique", "ring5", "survive", "win"];
+
   // ---------------- Unique items ----------------
   // Fixed stat blocks (no random rolls) tied to one enemy each. `tie` is the
   // monster type that drops them; `hunter` ties to the roaming hunter.

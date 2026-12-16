@@ -553,6 +553,11 @@
       if (key === "3") { RL.Sound.toggle(); RL.UI.renderOverlay(); return; }
       if (key === "4") { RL.Music.toggle(); RL.UI.renderOverlay(); return; }
       if (key === "5") { RL.UI.showOverlay("journal"); return; }
+      if (key === "6") { RL.UI.showOverlay("achv"); return; }
+      return;
+    }
+    if (name === "achv") {
+      if (key === "Escape" || key === "Enter") { RL.UI.hideOverlay(); return; }
       return;
     }
     if (name === "confirm-load") {

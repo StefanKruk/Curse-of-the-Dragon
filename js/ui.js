@@ -632,7 +632,19 @@
         }
         S.push({ t: "", c: "c-text" });
         S.push({ t: t("shop.upgradehint"), c: "c-dim" });
-      } else if (!o.data.sell) {
+      } else if (o.data.mode === "sell") {
+        var inv2 = state.player.inv;
+        if (inv2.length === 0) S.push({ t: t("shop.nosell"), c: "c-dim" });
+        for (var v2 = 0; v2 < inv2.length; v2++) {
+          S.push({
+            t: " " + (v2 + 1) + ". " + itemName(inv2[v2]) + slotTag(inv2[v2]) +
+              "   ~" + RL.Game.sellPrice(inv2[v2]) + "g",
+            c: "c-heal",
+          });
+        }
+        S.push({ t: "", c: "c-text" });
+        S.push({ t: t("shop.sellhint"), c: "c-dim" });
+      } else {
         if (shop.stock.length === 0) S.push({ t: t("shop.empty"), c: "c-dim" });
         for (var b = 0; b < shop.stock.length; b++) {
           var w = shop.stock[b];
@@ -659,17 +671,6 @@
         if (shop.kind === "smith") {
           S.push({ t: t("shop.smithhint"), c: "c-dim" });
         }
-      } else {
-        var inv2 = state.player.inv;
-        if (inv2.length === 0) S.push({ t: t("shop.nosell"), c: "c-dim" });
-        for (var v2 = 0; v2 < inv2.length; v2++) {
-          S.push({
-            t: " " + (v2 + 1) + ". " + itemName(inv2[v2]) + "   " + RL.Game.sellPrice(inv2[v2]) + "g",
-            c: "c-heal",
-          });
-        }
-        S.push({ t: "", c: "c-text" });
-        S.push({ t: t("shop.sellhint"), c: "c-dim" });
       }
       lines = boxLines(shopTitle + " - " + town.name, S, CW, "c-border");
     }

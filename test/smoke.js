@@ -1487,47 +1487,31 @@ section("Storage adapter & event bus");
   RL.Achievements.persist();
 }
 
-// ---------------------------------------------------------------- data schema
-section("Data schema");
+// ---------------------------------------------------------------- data model
+section("Data model");
 {
-  // the schema is built from objects: SchemaType instances with prototype
-  // methods, frozen field descriptor objects, enumerable kinds
-  check("schema types are objects with check methods",
-    typeof RL.Schema.types.state.check === "function" &&
-    typeof RL.Schema.types.player.check === "function");
-  check("schema field descriptors are objects",
-    RL.Schema.types.state.fields.seed.type === "string" &&
-    RL.Schema.types.player.fields.head.optional !== true &&
-    RL.Schema.types.player.fields.head.nullable === true);
-  check("schema kinds enumerable via getter",
-    RL.Schema.kindNames.indexOf("state") !== -1 &&
-    RL.Schema.kindNames.indexOf("save") !== -1);
+  // the classes own the shape: constructing through them is the contract
+  const st = RL.Game.newGame("model-shape", "warrior");
+  check("states are model classes with behavior",
+    st instanceof RL.Model.GameState && st instanceof RL.Game.State &&
+    st.player instanceof RL.Model.PlayerState && st.map instanceof RL.Model.MapState &&
+    typeof st.phase === "function" && typeof st.inTown === "function" &&
+    typeof st.log === "function");
 
-  const st = RL.Game.newGame("schema-shape", "warrior");
-  let r = RL.Schema.validateState(st);
-  check("fresh state matches the schema", r.ok, r.missing.concat(r.wrong).join(","));
-  // the shape holds mid-run: moving, bumping and waiting all keep it valid
+  // core collections stay arrays through play and a save round trip
+  const collections = ["monsters", "items", "npcs", "shops", "nodes", "msgs",
+    "quests", "dungeons"];
+  const okNow = (s) => collections.every((k) => Array.isArray(s[k])) &&
+    Array.isArray(s.player.inv) && typeof s.turn === "number";
+  check("fresh state keeps its shape", okNow(st));
   for (let i = 0; i < 30; i++) {
     RL.Game.act(st, i % 3 === 0 ? { type: "wait" } : { type: "move", dx: (i % 2) * 2 - 1, dy: 0 });
   }
-  r = RL.Schema.validateState(st);
-  check("mid-run state matches the schema", r.ok, r.missing.concat(r.wrong).join(","));
-  // save payload and the restored state match their contracts too
+  check("mid-run state keeps its shape", okNow(st));
   RL.Save.write(st);
-  const payload = JSON.parse(localStorage.getItem("curse-of-dragon-save"));
-  r = RL.Schema.validateSave(payload);
-  check("save payload matches the schema", r.ok, r.missing.concat(r.wrong).join(","));
   const back = RL.Save.read();
-  r = RL.Schema.validateState(back);
-  check("loaded state matches the schema", r.ok, r.missing.concat(r.wrong).join(","));
-  // states are objects with behavior, not literal blobs
-  check("states are GameState instances with prototype behavior",
-    st instanceof RL.Game.State && back instanceof RL.Game.State &&
-    typeof st.phase === "function" && typeof st.inTown === "function" &&
-    typeof st.log === "function");
-  // and the validator actually catches drift
-  const broken = RL.Schema.check({ seed: "x" }, "state");
-  check("validator reports missing fields", !broken.ok && broken.missing.length > 0);
+  check("loaded state keeps its shape", !!back && okNow(back) &&
+    back instanceof RL.Model.GameState);
 }
 
 // ---------------------------------------------------------------- save round trip

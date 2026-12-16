@@ -233,8 +233,8 @@ js/sound.js     WebAudio synth effects (no audio files), mute persistence
 js/music.js     procedural background music sequencer (title/town/wild)
 js/data.js      tuning constants, biomes, classes, monsters, shops
 js/model.js     data-object model: PlayerState/MapState/GameState classes
-                with class-owned field specs + the RL.Schema validator the
-                smoke suite runs on states and save payloads
+                owning their fields and behavior; shared primitives on RL.G;
+                typedefs document every data shape
 js/achievements/  one module per achievement (condition + progress tracker)
                   plus core.js, the abstract registry/evaluation engine
 js/world.js     noise-based open-world generation + FOV / LOS + city walls
@@ -262,8 +262,8 @@ node test/smoke.js
 It checks seed determinism, world connectivity (every town and the shrine
 reachable from home, gates in every city wall), dungeon generation (walls
 solid, doors locked, tier-scaled contents, guard keys), the data model
-(live states and save payloads validated field-by-field against
-`js/model.js`),
+(`js/model.js` classes own state shape; shape invariants asserted on fresh,
+mid-run and loaded states),
 locked-door interaction (key consumption, persistence), enchanting (pools, costs,
 effects, refusal paths), trading and inn economy, gear slots and auto-equip,
 gather nodes (harvest, spend, respawn), smith upgrades (costs, consumption,

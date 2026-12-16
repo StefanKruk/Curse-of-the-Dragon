@@ -3,7 +3,7 @@
    empty and regenerate gather nodes fresh (all ready); saves from the
    pre-rename "seeded-deep-save-v2" key are migrated to the current key on
    first use; ancient v1 fossils (unloadable by any current code) are pruned.
-   The payload shape is defined in js/model.js (the "save" field spec). */
+   The payload shape is documented in the js/model.js typedefs. */
 (function () {
   "use strict";
   var RL = (window.RL = window.RL || {});

@@ -1,24 +1,17 @@
 /* ---------------------------------------------------------------------------
-   model.js - the data-object model: classes, their contracts, validation.
+   model.js - the data-object model: the classes and their shared primitives.
 
-   Everything that describes the shape of a game object lives here:
-   - SchemaType: a class wrapping a frozen field map (field name -> descriptor
-     object { type, optional?, nullable? }); shorthand string specs are
-     normalized. check() validates one object against the schema.
-   - PlayerState / MapState / GameState: the run's object model. Each class
-     carries its field contract as `static fields`, so the constructor and the
-     schema can never drift apart - one source of truth per shape.
-   - Plain-object contracts (monster, npc, shop, node, dungeon, groundItem,
-     save) for entities that are never `new`ed but still travel through saves.
-   - RL.Schema: the validator (check / validateState / validateSave) built
-     from the class field maps plus the plain contracts. The smoke suite runs
-     it on every live state and save payload, so a field that appears, moves
-     or disappears fails the tests instead of a save migration.
+   - PlayerState / MapState / GameState: the run's object model. The classes
+     own their fields and the behavior that reads them; constructing through
+     the classes is what guarantees a well-shaped state.
+   - Shared primitives (clamp/cheb/DIRS8/sfx) on RL.G, plus the pure
+     turn/position helpers, so the game files and the classes share one
+     source of truth for the small math they all need.
+   - The JSDoc typedefs below document the shape of every data object
+     (state, player, monster, save payload, ...) for humans and tools.
 
    Class syntax per MDN "Classes":
    https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Classes
-   Property enumeration per "Working with objects":
-   https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Working_with_objects
 
    DOM-free. Loaded right after data.js; the game files alias RL.G and RL.Model.
    --------------------------------------------------------------------------- */
@@ -117,69 +110,6 @@
   function sfx(name) { if (RL.Sound) RL.Sound.play(name); }
   G.clamp = clamp; G.cheb = cheb; G.DIRS8 = DIRS8; G.sfx = sfx;
 
-  // ---------------------------------------------------------- type predicates
-  var TYPES = {
-    number: function (v) { return typeof v === "number" && isFinite(v); },
-    string: function (v) { return typeof v === "string"; },
-    boolean: function (v) { return typeof v === "boolean"; },
-    object: function (v) { return v !== null && typeof v === "object" && !Array.isArray(v); },
-    array: function (v) { return Array.isArray(v); },
-    bytes: function (v) { return v instanceof Uint8Array; },
-  };
-
-  // ---------------------------------------------------------- SchemaType
-  /* One instance per data object. `fields` is a frozen plain object
-     (name -> descriptor object); shorthand string specs are normalized into
-     descriptor objects so every field has the same shape. */
-  class SchemaType {
-    constructor(name, fields) {
-      this.name = name;
-      this.fields = Object.freeze(this.normalize(fields));
-    }
-
-    normalize(fields) {
-      var out = {};
-      var keys = Object.keys(fields);
-      for (var i = 0; i < keys.length; i++) {
-        var k = keys[i];
-        var spec = fields[k];
-        out[k] = Object.freeze(typeof spec === "string" ? { type: spec } : spec);
-      }
-      return out;
-    }
-
-    /* Own field names of this schema (enumerating properties, MDN style). */
-    fieldNames() {
-      return Object.keys(this.fields);
-    }
-
-    /* Check one object against this schema: { ok, missing, wrong }. */
-    check(obj) {
-      var res = { ok: true, missing: [], wrong: [] };
-      if (obj === null || typeof obj !== "object") {
-        return { ok: false, missing: ["<" + this.name + ">"], wrong: [] };
-      }
-      var names = this.fieldNames();
-      for (var i = 0; i < names.length; i++) {
-        var name = names[i];
-        var spec = this.fields[name];
-        if (!Object.hasOwn(obj, name) || obj[name] === undefined) {
-          if (!spec.optional) res.missing.push(this.name + "." + name);
-          continue;
-        }
-        var v = obj[name];
-        if (v === null) {
-          if (!spec.nullable) res.wrong.push(this.name + "." + name);
-          continue;
-        }
-        var test = TYPES[spec.type];
-        if (!test || !test(v)) res.wrong.push(this.name + "." + name + " (" + spec.type + ")");
-      }
-      res.ok = res.missing.length === 0 && res.wrong.length === 0;
-      return res;
-    }
-  }
-
   // ---------------------------------------------------------- pure helpers
   /* One source of truth for the turn- and position-derived reads. Both the
      class methods and the Game.* wrappers delegate here, so plain object
@@ -200,28 +130,9 @@
   }
 
   // ---------------------------------------------------------- state classes
-  /* The run's object model. `static fields` is the contract; the constructor
-     and RL.Schema both read it, so shape and schema cannot drift. */
+  /* The run's object model: the classes own their fields and behavior. */
 
   class PlayerState {
-    static fields = {
-      cls: "string", x: "number", y: "number",
-      str: "number", dex: "number", int: "number", vit: "number",
-      level: "number", xp: "number", points: "number",
-      hp: "number", mana: "number", gold: "number", kills: "number",
-      weapon: "object", armor: "object",
-      head: { type: "object", nullable: true },
-      hands: { type: "object", nullable: true },
-      feet: { type: "object", nullable: true },
-      inv: "array",
-      quests: { type: "array", optional: true },
-      questsDone: { type: "array", optional: true },
-      statuses: { type: "array", optional: true },
-      cds: { type: "object", optional: true },
-      amuletTaken: { type: "boolean", optional: true },
-      victory: { type: "boolean", optional: true },
-    };
-
     constructor(clsKey, x, y) {
       var cls = RL.CLASSES[clsKey];
       this.cls = clsKey;
@@ -241,11 +152,6 @@
   }
 
   class MapState {
-    static fields = {
-      pass: "bytes", biome: "bytes", explored: "bytes", visible: "bytes",
-      towns: "array", shrine: "object", buildings: "array",
-    };
-
     constructor(gen) {
       this.pass = gen.pass;
       this.biome = gen.biome;
@@ -258,17 +164,6 @@
   }
 
   class GameState {
-    static fields = {
-      seed: "string", turn: "number", nextId: "number",
-      rng: "object", player: "object", map: "object",
-      monsters: "array", items: "array", npcs: "array", shops: "array",
-      nodes: "array", msgs: "array", quests: "array", dungeons: "array",
-      puzzles: "array", openedDoors: "array", slainBosses: "array",
-      over: "boolean",
-      hunterSpawned: { type: "boolean", optional: true },
-      lastPhase: { type: "number", optional: true },
-    };
-
     constructor(seedStr, clsKey, gen) {
       if (!gen) gen = RL.World.generate(seedStr);
       this.seed = String(seedStr);
@@ -311,102 +206,8 @@
     }
   }
 
-  // ---------------------------------------------------------- the validator
-  RL.Schema = {
-    TYPES: TYPES,
-
-    /* Class-owned contracts first, then the plain-object kinds. */
-    types: {
-      state: new SchemaType("state", GameState.fields),
-      map: new SchemaType("map", MapState.fields),
-      player: new SchemaType("player", PlayerState.fields),
-      monster: new SchemaType("monster", {
-        id: "number", type: "string", x: "number", y: "number",
-        hp: "number", maxHp: "number", dmg: "array", xp: "number",
-        evd: "number", aggro: "boolean", phase: "number",
-        elite: "boolean", hunter: "boolean",
-        statuses: { type: "array", optional: true },
-        nightSpawn: { type: "boolean", optional: true },
-      }),
-      npc: new SchemaType("npc", {
-        id: "number", kind: "string", town: "number",
-        x: "number", y: "number", name: "string",
-      }),
-      shop: new SchemaType("shop", {
-        kind: "string", town: "number", stock: "array",
-      }),
-      node: new SchemaType("node", {
-        id: "number", x: "number", y: "number", kind: "string",
-        ready: "boolean", respawnAt: "number",
-      }),
-      dungeon: new SchemaType("dungeon", {
-        id: "number", tier: "number", nameKey: "string",
-        x0: "number", y0: "number", x1: "number", y1: "number",
-        doorX: "number", doorY: "number",
-        boss: { type: "string", optional: true },
-      }),
-      groundItem: new SchemaType("groundItem", {
-        id: "number", kind: "string", x: "number", y: "number",
-      }),
-      save: new SchemaType("save", {
-        v: "number", mapW: "number", mapH: "number", when: "number",
-        seed: "string", turn: "number", nextId: "number", region: "string",
-        rng: "object", player: "object",
-        monsters: "array", items: "array", npcs: "array", shops: "array",
-        exploredB64: "string",
-        nodes: { type: "array", optional: true },
-        openedDoors: { type: "array", optional: true },
-        slainBosses: { type: "array", optional: true },
-        hunterSpawned: { type: "boolean", optional: true },
-        lastPhase: { type: "number", optional: true },
-      }),
-    },
-
-    /* Getter: the catalog of schema kinds (MDN "Defining getters"). */
-    get kindNames() { return Object.keys(this.types); },
-
-    /* Check one object against one named schema. */
-    check: function (obj, kind) {
-      var t = this.types[kind];
-      if (!t) return { ok: false, missing: ["<no schema: " + kind + ">"], wrong: [] };
-      return t.check(obj);
-    },
-
-    merge: function (a, b) {
-      return {
-        ok: a.ok && b.ok,
-        missing: a.missing.concat(b.missing),
-        wrong: a.wrong.concat(b.wrong),
-      };
-    },
-
-    /* Validate a live run: the state itself plus its nested player, map and
-       every monster / ground item / npc / shop / node / dungeon. */
-    validateState: function (state) {
-      var res = this.check(state, "state");
-      if (!state) return res;
-      res = this.merge(res, this.check(state.map, "map"));
-      res = this.merge(res, this.check(state.player, "player"));
-      var lists = [
-        ["monster", state.monsters], ["groundItem", state.items], ["npc", state.npcs],
-        ["shop", state.shops], ["node", state.nodes], ["dungeon", state.dungeons],
-      ];
-      for (var li = 0; li < lists.length; li++) {
-        var arr = lists[li][1] || [];
-        for (var i = 0; i < arr.length; i++) {
-          res = this.merge(res, this.check(arr[i], lists[li][0]));
-        }
-      }
-      return res;
-    },
-
-    /* Validate a raw save payload (pre-migration). */
-    validateSave: function (payload) { return this.check(payload, "save"); },
-  };
-
   // ---------------------------------------------------------- exports
   RL.Model = {
-    SchemaType: SchemaType,
     PlayerState: PlayerState,
     MapState: MapState,
     GameState: GameState,

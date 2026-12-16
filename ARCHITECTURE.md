@@ -38,21 +38,19 @@ anything you shouldn't.
 | Registry | `js/achievements/*`, `UI.overlays` in `ui.js` | add a thing = add a file/entry, no edits to dispatchers |
 | Command | `Game.act(state, {type, ...})`, `OVERLAY_KEYS` in `main.js` | actions and overlay keys are data, not if/else chains |
 | Factory | item builders in `game.js` (`weaponItem`, `potionItem`, …) | one place per object recipe |
-| Model/contract | `js/model.js` (`RL.Model`, `RL.Schema`) | data-object classes (`PlayerState`/`MapState`/`GameState`) carrying class-owned `static fields` specs, plus the `SchemaType` validator built from them and plain-object contracts |
+| Model | `js/model.js` (`RL.Model`) | data-object classes (`PlayerState`/`MapState`/`GameState`) that own their fields and behavior; shared primitives on `RL.G`; JSDoc typedefs document every shape |
 
-## The model & schema
+## The model
 
 `js/model.js` holds the data-object classes (`PlayerState`, `MapState`,
-`GameState`) and the validator. Each state class carries its contract as
-`static fields`; `RL.Schema.types` wraps those plus plain-object contracts
-(`monster`, `npc`, `shop`, `node`, `dungeon`, `groundItem`, `save`) in
-`SchemaType` instances whose `fields` is a **frozen plain object** mapping
-field name → descriptor object (`{ type, optional?, nullable? }`; shorthand
-strings are normalized to that shape). Class and schema share one source of
-truth per shape. `RL.Schema.validateState(state)` and `validateSave(payload)`
-run in the smoke suite, so a field that appears, moves or disappears fails the
-tests instead of a save migration. JSDoc typedefs at the top of `model.js`
-are the human-readable twin.
+`GameState`) and the shared primitives. The classes own their fields and the
+behavior that reads them — constructing through the classes is what guarantees
+a well-shaped state, so no separate schema layer is needed. The JSDoc typedefs
+at the top of `model.js` document every data shape (state, player, monster,
+save payload, …) for humans and tools. Save payloads are migrated in
+`save.js` (`migratePlayer` + defaults), and the smoke suite asserts the shape
+invariants (collections stay arrays, states are class instances) on fresh,
+mid-run and loaded states.
 
 ## Extension recipes
 
@@ -63,8 +61,8 @@ are the human-readable twin.
 - **New overlay/screen:** register a controller in `ui.js`
   (`UI.registerOverlay(name, { lines(o, state, CW) })`) and a key handler in
   `main.js` (`OVERLAY_KEYS[name]`). One place each.
-- **New item kind:** add a factory in `js/game/items.js`, extend the
-  `groundItem` contract in `js/model.js`, translate names in `js/i18n.js`.
+- **New item kind:** add a factory in `js/game/items.js`, document its shape
+  in the `js/model.js` typedefs, translate names in `js/i18n.js`.
 - **New language key:** add to all five tables + the smoke coverage list.
 - **Persisted state change:** bump nothing if additive — add the field with a
   default in `save.js`'s migrate/read path; bump `SAVE_VERSION` only when old

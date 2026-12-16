@@ -417,8 +417,10 @@
     if (key === "Escape") { e.preventDefault(); RL.UI.showOverlay("menu"); return; }
   }
 
-  function handleOverlayKey(name, key) {
-    if (name === "shop") {
+  /* Overlay key handlers (command table): one entry per overlay, mirroring
+     UI.overlays — each handler owns its overlay's keys end to end. */
+  var OVERLAY_KEYS = {
+    shop: function (key) {
       var shop = RL.UI.overlay.data.shop;
       var sdata = RL.UI.overlay.data;
       if (key === "Escape") { RL.UI.hideOverlay(); return; }
@@ -458,8 +460,8 @@
         return;
       }
       return;
-    }
-    if (name === "inn") {
+    },
+    inn: function (key) {
       if (key === "Escape") { RL.UI.hideOverlay(); return; }
       if (key === "b" || key === "B") {
         RL.UI.overlay.data.mode = RL.UI.overlay.data.mode === "brew" ? "buy" : "brew";
@@ -484,8 +486,8 @@
         return;
       }
       return;
-    }
-    if (name === "inventory") {
+    },
+    inventory: function (key) {
       if (key === "Escape" || key === "i" || key === "I") { RL.UI.hideOverlay(); return; }
       var menu = RL.UI.overlay.data.menu;
       if (key === "w" || key === "W" || key === "ArrowUp") {
@@ -505,8 +507,8 @@
         return;
       }
       return;
-    }
-    if (name === "train") {
+    },
+    train: function (key) {
       if (key === "Escape" || key === "t" || key === "T") { RL.UI.hideOverlay(); return; }
       if (key >= "1" && key <= "4") {
         RL.Game.spendPoint(state, RL.Game.STATS[parseInt(key, 10) - 1]);
@@ -514,8 +516,8 @@
         return;
       }
       return;
-    }
-    if (name === "gear") {
+    },
+    gear: function (key) {
       if (key === "Escape" || key === "g" || key === "G") { RL.UI.hideOverlay(); return; }
       if (key >= "1" && key <= "5") {
         var gearSlots = ["weapon", "armor", "head", "hands", "feet"];
@@ -524,20 +526,20 @@
         return;
       }
       return;
-    }
-    if (name === "help") {
+    },
+    help: function (key) {
       if (key === "Escape" || key === "?" || key === "/" || key === "Enter") RL.UI.hideOverlay();
       return;
-    }
-    if (name === "journal") {
+    },
+    journal: function (key) {
       // Esc or the hotkey that opened it (o / m) closes the map again
       if (key === "Escape" || key === "o" || key === "O" || key === "m" || key === "M") {
         RL.UI.hideOverlay();
         return;
       }
       return;
-    }
-    if (name === "menu") {
+    },
+    menu: function (key) {
       if (key === "Escape") { RL.UI.hideOverlay(); return; }
       // audio toggles work from the menu too, matching the M/X hotkeys
       if (key === "m" || key === "M") { RL.UI.showOverlay("journal"); return; }
@@ -567,12 +569,12 @@
       if (key === "5") { RL.UI.showOverlay("journal"); return; }
       if (key === "6") { RL.UI.showOverlay("achv"); return; }
       return;
-    }
-    if (name === "achv") {
+    },
+    achv: function (key) {
       if (key === "Escape" || key === "Enter") { RL.UI.hideOverlay(); return; }
       return;
-    }
-    if (name === "confirm-load") {
+    },
+    "confirm-load": function (key) {
       if (key === "Escape" || key === "n" || key === "N") { RL.UI.hideOverlay(); return; }
       if (key === "y" || key === "Y" || key === "Enter") {
         RL.UI.hideOverlay();
@@ -580,16 +582,21 @@
         return;
       }
       return;
-    }
-    if (name === "death") {
+    },
+    death: function (key) {
       if (key === "Enter" || key === "Escape") toTitle();
       return;
-    }
-    if (name === "victory") {
+    },
+    victory: function (key) {
       if (key === "Enter") { RL.UI.hideOverlay(); return; }
       if (key === "Escape") toTitle();
       return;
     }
+  };
+
+  function handleOverlayKey(name, key) {
+    var fn = OVERLAY_KEYS[name];
+    if (fn) fn(key);
   }
 
   // ------------------------------------------------------------ boot

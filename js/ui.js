@@ -657,17 +657,27 @@
     el.overlay.classList.add("hidden");
   };
 
+  /* Overlay controllers (registry pattern): every screen registers a
+     { lines(o, state, CW) } that returns its finalized line array.
+     renderOverlay only dispatches, so adding or fixing an overlay touches
+     exactly one registration. */
+  UI.overlays = {};
+  UI.registerOverlay = function (name, ctrl) { UI.overlays[name] = ctrl; };
+
   UI.renderOverlay = function () {
     var o = UI.overlay;
     if (!o) return;
+    var ctrl = UI.overlays[o.name];
+    if (!ctrl) return;
     var state = UI.state;
     // the menu, workbench and enchanting table carry long info lines: wider box
     var wideBox = o.name === "menu" ||
       (o.name === "shop" && (o.data.mode === "upgrade" || o.data.mode === "enchant"));
     var CW = wideBox ? 70 : 58;
-    var lines;
+    el.overlayContent.innerHTML = linesToHtml(ctrl.lines(o, state, CW));
+  };
 
-    if (o.name === "inventory") {
+  UI.registerOverlay("inventory", { lines: function (o, state, CW) {
       var C = [];
       var inv = state.player.inv;
       var invMenu = UI.menuFor(o, inv.length);
@@ -709,10 +719,10 @@
       C.push({ t: "", c: "c-text" });
       C.push({ t: t("inv.hint"), c: "c-dim" });
       C.push({ t: t("inv.close"), c: "c-dim" });
-      lines = boxLines(t("inv.title"), C, CW, "c-border");
-    }
+      return boxLines(t("inv.title"), C, CW, "c-border");
+  } });
 
-    else if (o.name === "train") {
+  UI.registerOverlay("train", { lines: function (o, state, CW) {
       var p = state.player;
       var T = [];
       T.push({ t: t("train.points", { n: p.points }), c: p.points > 0 ? "c-points" : "c-dim" });
@@ -727,10 +737,10 @@
       T.push({ t: "", c: "c-text" });
       T.push({ t: t("train.hint"), c: "c-dim" });
       T.push({ t: t("train.close"), c: "c-dim" });
-      lines = boxLines(t("train.title"), T, CW, "c-border");
-    }
+      return boxLines(t("train.title"), T, CW, "c-border");
+  } });
 
-    else if (o.name === "gear") {
+  UI.registerOverlay("gear", { lines: function (o, state, CW) {
       var pg = state.player;
       var G = [];
       var slotDefs = [
@@ -775,10 +785,10 @@
       G.push({ t: "", c: "c-text" });
       G.push({ t: t("gear.hint"), c: "c-dim" });
       G.push({ t: t("gear.close"), c: "c-dim" });
-      lines = boxLines(t("gear.title"), G, CW, "c-border");
-    }
+      return boxLines(t("gear.title"), G, CW, "c-border");
+  } });
 
-    else if (o.name === "shop") {
+  UI.registerOverlay("shop", { lines: function (o, state, CW) {
       var shop = o.data.shop;
       var town = state.map.towns[shop.town];
       var shopTitle = t("shop." + shop.kind);
@@ -883,10 +893,10 @@
           S.push({ t: t("shop.wizardhint"), c: "c-dim" });
         }
       }
-      lines = boxLines(shopTitle + " - " + town.name, S, CW, "c-border");
-    }
+      return boxLines(shopTitle + " - " + town.name, S, CW, "c-border");
+  } });
 
-    else if (o.name === "inn") {
+  UI.registerOverlay("inn", { lines: function (o, state, CW) {
       var npc = o.data.npc;
       var town2 = state.map.towns[npc.town];
       var I = [];
@@ -920,10 +930,10 @@
         I.push({ t: t("inn.brew"), c: "c-dim" });
         I.push({ t: t("inn.leave"), c: "c-dim" });
       }
-      lines = boxLines(t("shop.inn"), I, CW, "c-border");
-    }
+      return boxLines(t("shop.inn"), I, CW, "c-border");
+  } });
 
-    else if (o.name === "help") {
+  UI.registerOverlay("help", { lines: function (o, state, CW) {
       var H = [
         { t: t("help.goal"), c: "c-title2" },
         { t: t("help.goal1"), c: "c-text" },
@@ -980,10 +990,10 @@
         { t: "", c: "c-text" },
         { t: t("help.close"), c: "c-dim" },
       ];
-      lines = boxLines(t("help.title"), H, CW, "c-border");
-    }
+      return boxLines(t("help.title"), H, CW, "c-border");
+  } });
 
-    else if (o.name === "journal") {
+  UI.registerOverlay("journal", { lines: function (o, state, CW) {
       // full-map view at 2:1 downsample: explored terrain glyphs + waypoints;
       // unexplored tiles stay blank so no fog is leaked
       var J = [];
@@ -1076,10 +1086,10 @@
       }
       J.push({ t: "", c: "c-text" });
       J.push({ t: t("journal.legend"), c: "c-dim" });
-      lines = J;
-    }
+      return J;
+  } });
 
-    else if (o.name === "achv") {
+  UI.registerOverlay("achv", { lines: function (o, state, CW) {
       var A = [];
       var alist = RL.Achievements.list;
       for (var ai2 = 0; ai2 < alist.length; ai2++) {
@@ -1099,10 +1109,10 @@
         c: "c-gold",
       });
       A.push({ t: t("achv.close"), c: "c-dim" });
-      lines = boxLines(t("achv.title"), A, CW, "c-border");
-    }
+      return boxLines(t("achv.title"), A, CW, "c-border");
+  } });
 
-    else if (o.name === "menu") {
+  UI.registerOverlay("menu", { lines: function (o, state, CW) {
       var M = [];
       M.push({ t: " 1. " + t("menu.save"), c: "c-equip" });
       var mInfo = RL.Save.info();
@@ -1132,10 +1142,10 @@
       M.push({ t: " 6. " + t("menu.achv"), c: "c-equip" });
       M.push({ t: "", c: "c-text" });
       M.push({ t: t("menu.hint"), c: "c-dim" });
-      lines = boxLines(t("menu.title"), M, CW, "c-border");
-    }
+      return boxLines(t("menu.title"), M, CW, "c-border");
+  } });
 
-    else if (o.name === "confirm-load") {
+  UI.registerOverlay("confirm-load", { lines: function (o, state, CW) {
       var info = o.data.info;
       var L = [];
       L.push({ t: t("load.q"), c: "c-text" });
@@ -1147,10 +1157,10 @@
       }
       L.push({ t: "", c: "c-text" });
       L.push({ t: t("load.keys"), c: "c-dim" });
-      lines = boxLines(t("load.title"), L, CW, "c-border");
-    }
+      return boxLines(t("load.title"), L, CW, "c-border");
+  } });
 
-    else if (o.name === "death") {
+  UI.registerOverlay("death", { lines: function (o, state, CW) {
       var p2 = state.player;
       var content = centerLines([
         "         .-\"\"\"\"\"-.         ",
@@ -1172,10 +1182,10 @@
       content.push({ t: t("death.seed", { s: state.seed }), c: "c-dim" });
       content.push({ t: "", c: "c-text" });
       content.push({ t: t("death.enter"), c: "c-dim" });
-      lines = boxLines(t("death.title"), content, CW, "c-border");
-    }
+      return boxLines(t("death.title"), content, CW, "c-border");
+  } });
 
-    else if (o.name === "victory") {
+  UI.registerOverlay("victory", { lines: function (o, state, CW) {
       var p3 = state.player;
       var vcontent = centerLines([
         "     *    .       *    .        ",
@@ -1194,9 +1204,6 @@
       vcontent.push({ t: "", c: "c-text" });
       vcontent.push({ t: t("victory.keep"), c: "c-dim" });
       vcontent.push({ t: t("victory.title2"), c: "c-dim" });
-      lines = boxLines(t("victory.title"), vcontent, CW, "c-border");
-    }
-
-    el.overlayContent.innerHTML = linesToHtml(lines);
-  };
+      return boxLines(t("victory.title"), vcontent, CW, "c-border");
+  } });
 })();

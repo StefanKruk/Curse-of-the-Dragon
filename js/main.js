@@ -406,10 +406,17 @@
         RL.UI.renderOverlay();
         return;
       }
+      // wizards enchant gear with gold + ether dust
+      if ((key === "e" || key === "E") && shop.kind === "wizard") {
+        sdata.mode = sdata.mode === "enchant" ? "buy" : "enchant";
+        RL.UI.renderOverlay();
+        return;
+      }
       if (key >= "1" && key <= "9") {
         var n = parseInt(key, 10) - 1;
         if (sdata.mode === "sell") RL.Game.sellItem(state, shop, n);
         else if (sdata.mode === "upgrade") RL.Game.doUpgrade(state, RL.Game.upgradable(state)[n]);
+        else if (sdata.mode === "enchant") RL.Game.doEnchant(state, RL.Game.enchantable(state)[n]);
         else RL.Game.buyItem(state, shop, n);
         RL.UI.renderAll(state);
         return;

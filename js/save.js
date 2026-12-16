@@ -10,9 +10,11 @@
   var World = RL.World;
   var SAVE_KEY = "curse-of-dragon-save";
   var LEGACY_KEY = "seeded-deep-save-v2"; // pre-rename key, migrated once
-  var SAVE_VERSION = 3;
+  var SAVE_VERSION = 4;
 
-  function versionOk(v) { return v === SAVE_VERSION || v === 2; }
+  // v2/v3/v4 payloads are all accepted structurally; the mapW/mapH check
+  // below is what actually rejects saves from a differently-sized world.
+  function versionOk(v) { return v === SAVE_VERSION || v === 3 || v === 2; }
 
   /* Raw save payload: current key first, then the legacy key (migrating
      its content over and removing the old entry). */
@@ -122,6 +124,7 @@
       npcs: state.npcs,
       shops: state.shops,
       nodes: state.nodes || [],
+      openedDoors: state.openedDoors || [],
       exploredB64: b64FromBytes(state.map.explored),
     });
   };
@@ -174,6 +177,8 @@
           shrine: gen.shrine,
           buildings: gen.buildings,
         },
+        dungeons: gen.dungeons || [],
+        openedDoors: data.openedDoors || [],
         monsters: data.monsters || [],
         items: data.items || [],
         npcs: data.npcs || [],
@@ -182,6 +187,14 @@
         msgs: [],
         over: false,
       };
+      // re-open the doors that were unlocked in the previous run
+      for (var oi = 0; oi < state.openedDoors.length; oi++) {
+        var od = state.dungeons[state.openedDoors[oi]];
+        if (!od) continue;
+        var oIdx = World.idx(od.doorX, od.doorY);
+        state.map.biome[oIdx] = 14;
+        state.map.pass[oIdx] = 1;
+      }
       World.computeFov(state.map, state.player.x, state.player.y);
       RL.Game.log(state, "Game resumed. Seed: " + state.seed + " (" + (data.region || "the wilds") + ")", "info");
       return state;

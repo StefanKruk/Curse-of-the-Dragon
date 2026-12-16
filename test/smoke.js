@@ -168,6 +168,165 @@ section("New game");
   check("no monsters spawn inside towns", noMonstersInTowns);
 }
 
+// ---------------------------------------------------------------- dungeons & doors
+section("Dungeons, locked doors & keys");
+{
+  const g1 = World.generate("dun-gen");
+  check("bigger world", RL.CFG.MAP_W >= 300 && RL.CFG.MAP_H >= 180);
+  check("four towns", g1.towns.length === 4);
+  check("dungeons generated", g1.dungeons.length === RL.CFG.DUNGEONS,
+    String(g1.dungeons.length));
+  check("dungeons deterministic",
+    JSON.stringify(g1.dungeons) === JSON.stringify(World.generate("dun-gen").dungeons));
+  check("dungeon tiers valid", g1.dungeons.every(d => d.tier >= 0 && d.tier <= 2));
+  let dunOk = true;
+  for (const d of g1.dungeons) {
+    if (g1.biome[World.idx(d.doorX, d.doorY)] !== 15) dunOk = false;      // door locked
+    if (g1.pass[World.idx(d.doorX, d.doorY)]) dunOk = false;              // ...and impassable
+    if (g1.biome[World.idx(d.x0, d.y0)] !== 13) dunOk = false;            // corner wall solid
+    if (!g1.pass[World.idx((d.x0 + d.x1) >> 1, (d.y0 + d.y1) >> 1)]) dunOk = false; // floor open
+    // door sits on the perimeter
+    const onRing = d.doorX === d.x0 || d.doorX === d.x1 || d.doorY === d.y0 || d.doorY === d.y1;
+    if (!onRing) dunOk = false;
+  }
+  check("dungeon walls solid, door locked & on the ring", dunOk);
+
+  // contents: monsters, raw-material loot, guard keys
+  const st = RL.Game.newGame("dungeon-test", "warrior");
+  let withMonsters = 0, withLoot = 0, withMat = 0, keysGuarded = 0, tiered = 0;
+  for (const dg of st.dungeons) {
+    const inD = (e) => e.x >= dg.x0 && e.x <= dg.x1 && e.y >= dg.y0 && e.y <= dg.y1;
+    const mons = st.monsters.filter(m => inD(m)).length;
+    const loot = st.items.filter(it => inD(it));
+    if (mons >= 4) withMonsters++;
+    if (loot.length >= 3) withLoot++;
+    if (loot.some(it => it.kind === "material")) withMat++;
+    if (dg.tier >= 1) { tiered++; if (loot.some(it => it.kind === "key")) keysGuarded++; }
+  }
+  check("every dungeon holds monsters", withMonsters === st.dungeons.length,
+    withMonsters + "/" + st.dungeons.length);
+  check("every dungeon holds loot", withLoot === st.dungeons.length);
+  check("dungeons hold raw materials", withMat >= st.dungeons.length - 1);
+  check("keeps & vaults guard a key", keysGuarded === tiered,
+    keysGuarded + "/" + tiered);
+
+  // locked-door interaction
+  const dg = st.dungeons[0];
+  let spot = null;
+  for (const d of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    if (World.passAt(st.map, dg.doorX + d[0], dg.doorY + d[1])) { spot = d; break; }
+  }
+  check("door has a passable outside", !!spot);
+  st.player.x = dg.doorX + spot[0]; st.player.y = dg.doorY + spot[1];
+  RL.Game.act(st, { type: "move", dx: -spot[0], dy: -spot[1] });
+  check("locked door refuses without a key",
+    st.map.biome[World.idx(dg.doorX, dg.doorY)] === 15);
+  const turnBefore = st.turn;
+  RL.Game.act(st, { type: "move", dx: -spot[0], dy: -spot[1] });
+  check("refusal is a free action", st.turn === turnBefore);
+  // now with a key
+  st.player.inv.push({ kind: "key", nameKey: "item.key" });
+  RL.Game.act(st, { type: "move", dx: -spot[0], dy: -spot[1] });
+  check("key opens the door",
+    st.map.biome[World.idx(dg.doorX, dg.doorY)] === 14 &&
+    World.passAt(st.map, dg.doorX, dg.doorY) === 1);
+  check("key is consumed", !st.player.inv.some(i => i.kind === "key"));
+  check("turning the key costs a turn", st.turn === turnBefore + 1);
+  check("opened door recorded", st.openedDoors.indexOf(dg.id) !== -1);
+  RL.Game.act(st, { type: "move", dx: -spot[0], dy: -spot[1] });
+  check("player walks through the open door",
+    st.player.x === dg.doorX && st.player.y === dg.doorY);
+  check("region names the dungeon", RL.Game.regionName(st) === RL.t(dg.nameKey));
+
+  // opened door survives save/load
+  RL.Save.write(st);
+  const loaded = RL.Save.read();
+  check("opened door persists",
+    loaded.map.biome[World.idx(dg.doorX, dg.doorY)] === 14 &&
+    loaded.map.pass[World.idx(dg.doorX, dg.doorY)] === 1);
+
+  // keys: wizard stocks them, elites drop them
+  const wizard = st.shops.find(s => s.kind === "wizard");
+  check("wizard sells a key", wizard.stock.some(i => i.kind === "key"));
+  const st2 = RL.Game.newGame("keydrop-test", "warrior");
+  st2.monsters = [];
+  for (let i = 0; i < 30; i++) {
+    st2.monsters.push({
+      id: 80000 + i, type: "rat", x: st2.player.x + 1, y: st2.player.y,
+      hp: 1, maxHp: 1, dmg: [0, 0], xp: 1, evd: 0, aggro: false, phase: 0, elite: true,
+    });
+    RL.Game.act(st2, { type: "move", dx: 1, dy: 0 }); // bump-kill
+  }
+  const keyDrops = st2.items.filter(it => it.kind === "key").length;
+  check("elites drop keys (statistical)", keyDrops >= 1, "drops=" + keyDrops);
+  // shops refuse to buy keys back
+  const st3 = RL.Game.newGame("keysell-test", "warrior");
+  st3.player.inv.push({ kind: "key", nameKey: "item.key" });
+  const shop3 = st3.shops.find(s => s.kind === "merchant");
+  check("shops do not buy keys",
+    RL.Game.sellItem(st3, shop3, 0) === false &&
+    st3.player.inv.some(i => i.kind === "key"));
+}
+
+// ---------------------------------------------------------------- enchanting
+section("Enchanting");
+{
+  const st = RL.Game.newGame("ench-test", "warrior");
+  const p = st.player;
+  p.gold = 1000;
+  for (let i = 0; i < 10; i++) p.inv.push({ kind: "material", mat: "dust", nameKey: "mat.dust" });
+
+  const list = RL.Game.enchantable(st);
+  check("enchantable lists worn pieces", list.length >= 2);
+
+  // enchant the weapon (pool: might/keen)
+  const base = RL.Game.derived(st);
+  check("weapon enchant succeeds", RL.Game.doEnchant(st, { item: p.weapon }) === true);
+  check("weapon carries an enchant", !!p.weapon.ench);
+  check("weapon enchant from the weapon pool",
+    RL.ENCH.weapon.indexOf(p.weapon.ench) !== -1);
+  check("dust consumed", RL.Game.countMat(st, "dust") === 10 - RL.CFG.ENCH_DUST);
+  check("gold consumed", p.gold === 1000 - RL.CFG.ENCH_GOLD);
+  let d = RL.Game.derived(st);
+  let fx = RL.ENCH_FX[p.weapon.ench];
+  check("weapon enchant effect applied",
+    fx.melee ? d.melee[0] === base.melee[0] + fx.melee
+      : Math.abs(d.crit - (base.crit + fx.crit)) < 1e-9);
+  check("second enchant on same piece refused",
+    RL.Game.doEnchant(st, { item: p.weapon }) === false);
+
+  // enchant the armor (pool: turtle/vigor/swift)
+  const base2 = RL.Game.derived(st);
+  check("armor enchant succeeds", RL.Game.doEnchant(st, { item: p.armor }) === true);
+  check("armor enchant from the armor pool",
+    RL.ENCH.armor.indexOf(p.armor.ench) !== -1);
+  d = RL.Game.derived(st);
+  fx = RL.ENCH_FX[p.armor.ench];
+  check("armor enchant effect applied",
+    fx.def ? d.def === base2.def + fx.def
+      : fx.hp ? d.maxHp === base2.maxHp + fx.hp
+      : Math.abs(d.dodge - (base2.dodge + fx.dodge)) < 1e-9);
+
+  // refusal without gold / without dust
+  p.gold = 0;
+  p.inv.push({ kind: "gear", slot: "head", name: "Spare Helm", def: 1 });
+  const helm = p.inv[p.inv.length - 1];
+  check("enchant without gold refused", RL.Game.doEnchant(st, { item: helm }) === false);
+  p.gold = 1000;
+  // drain all dust, then a fresh piece must be refused
+  st.player.inv = st.player.inv.filter(i => !(i.kind === "material" && i.mat === "dust"));
+  p.inv.push({ kind: "gear", slot: "feet", name: "Last Boots", def: 1 });
+  const lastBoot = p.inv[p.inv.length - 1];
+  check("enchant without dust refused", RL.Game.doEnchant(st, { item: lastBoot }) === false);
+
+  // enchant persists through save
+  p.gold = 1000;
+  RL.Save.write(st);
+  const loaded = RL.Save.read();
+  check("enchant persists", loaded.player.weapon.ench === st.player.weapon.ench &&
+    loaded.player.armor.ench === st.player.armor.ench);
+}
+
 // ---------------------------------------------------------------- towns & buildings
 section("Towns & buildings");
 {
@@ -794,7 +953,9 @@ section("Save / load round trip");
       loaded.shops[0].stock.length === orig.shops[0].stock.length);
     check("explored fog restored", loaded.map.explored.some(v => v === 1));
     check("rng state restored", loaded.rng.a === orig.rng.a);
-    check("terrain identical", loaded.map.pass.every((v, i) => v === World.generate(st.seed).pass[i]));
+    // regenerate ONCE outside the loop (per-element generate was O(n²))
+    const regen = World.generate(st.seed);
+    check("terrain identical", loaded.map.pass.every((v, i) => v === regen.pass[i]));
   }
 }
 
@@ -874,6 +1035,12 @@ section("i18n coverage for gear & materials");
     "shop.moreitems",
     "menu.title", "menu.save", "menu.load", "menu.sound", "menu.music",
     "menu.on", "menu.off", "menu.hint", "help.cmenu",
+    "bio.lockeddoor", "item.key", "log.locked", "log.dooropen", "log.keydrop",
+    "log.nosellkey", "dungeon.crypt", "dungeon.keep", "dungeon.vault",
+    "ench.might", "ench.keen", "ench.turtle", "ench.vigor", "ench.swift",
+    "log.enchanted", "log.enchpoor", "log.enchalready",
+    "shop.enchant", "shop.enchanthint", "shop.wizardhint",
+    "help.dun", "help.d1", "help.d2", "help.e1",
   ];
   const saved = RL.lang;
   const missing = [];

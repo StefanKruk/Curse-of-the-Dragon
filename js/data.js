@@ -4,24 +4,27 @@
   var RL = (window.RL = window.RL || {});
 
   RL.CFG = {
-    MAP_W: 200,
-    MAP_H: 120,
+    MAP_W: 320,
+    MAP_H: 200,
     VIEW_W: 61,          // viewport must be odd for centering
     VIEW_H: 27,
     FOV_RADIUS: 10,
-    RING_SIZE: 26,       // distance per danger ring
-    RING_MAX: 4,
+    RING_SIZE: 38,       // distance per danger ring
+    RING_MAX: 5,
     AUTOSAVE_EVERY: 30,  // turns
     LOG_MAX: 200,
     LOG_SHOW: 6,
-    TOWNS: 3,
+    TOWNS: 4,
     TOWN_PLAZA: 10,      // plaza radius (chebyshev)
     TOWN_WALL: 18,       // city wall ring radius (chebyshev)
     TOWN_SAFE: 19,       // sanctuary radius: monsters stay out
-    MONSTERS: 150,
-    LOOT: 75,
+    MONSTERS: 220,
+    LOOT: 120,
+    DUNGEONS: 7,         // locked-door dungeons scattered in the wilds
     NODE_RESPAWN: 240,  // turns until a harvested node comes back
     UPGRADE_MAX: 5,     // hard cap on gear enhancement level
+    ENCH_GOLD: 100,     // wizard enchantment price
+    ENCH_DUST: 3,       // ...paid in ether dust
   };
 
   // ---------------- Biomes ----------------
@@ -42,6 +45,7 @@
     { id: 12, name: "bio.door", glyph: "+", cls: "c-door", solid: false },
     { id: 13, name: "bio.wall", glyph: "#", cls: "c-citywall", solid: true },
     { id: 14, name: "bio.gate", glyph: "+", cls: "c-gate", solid: false },
+    { id: 15, name: "bio.lockeddoor", glyph: "+", cls: "c-lockeddoor", solid: true },
   ];
   // second grass tint for variety
   RL.GRASS_ALT = { glyph: "'", cls: "c-grass-alt" };
@@ -168,6 +172,21 @@
   RL.MATERIALS = {
     ore:  { nameKey: "mat.ore",  value: 14 },
     dust: { nameKey: "mat.dust", value: 18 },
+  };
+
+  // ---------------- Enchantments (wizard) ----------------
+  // One enchant per piece; weapons draw from the weapon pool, wearables
+  // from the armor pool. Effects are applied in Game.derived.
+  RL.ENCH = {
+    weapon: ["might", "keen"],
+    armor:  ["turtle", "vigor", "swift"],
+  };
+  RL.ENCH_FX = {
+    might:  { melee: 2 },          // +2 damage, both ends
+    keen:   { crit: 0.08 },        // +8% critical chance
+    turtle: { def: 2 },            // +2 defense
+    vigor:  { hp: 10 },            // +10 max HP
+    swift:  { dodge: 0.06 },       // +6% dodge
   };
 
   RL.SCROLL_TYPES = [

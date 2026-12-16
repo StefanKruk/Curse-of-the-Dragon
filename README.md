@@ -11,11 +11,19 @@ and switchable on the title screen.
 
 ## Features
 
-- **100% ASCII, full color UI** — a seamless 200×120 open world rendered in
+- **100% ASCII, full color UI** — a seamless 320×200 open world rendered in
   colored ASCII: deep water, shallows, sands, plains, forest, hills,
   mountains, swamps, roads, city walls and shrine plazas. Fog of war dims what
   you have only remembered.
-- **Walled cities** — three towns ringed by solid stone walls with gates where
+- **Dungeons with locked doors** — seven walled dungeons (crypts, sunken
+  keeps, dragon vaults) hide tier-scaled monsters and raw loot: material
+  piles, gold, gear. Their doors stay **locked until an Iron Key** turns them;
+  keys drop from elites, lie in the wilds, or are sold by wizards — and keeps
+  and vaults guard spare keys. Opened doors persist across saves.
+- **Enchanting** — wizards bind one random enchantment onto a piece of gear
+  (gold + ether dust): *of Might* (+2 dmg), *of Keenness* (+8% crit), *of the
+  Turtle* (+2 def), *of Vitality* (+10 HP), *of Swiftness* (+6% dodge).
+- **Walled cities** — four towns ringed by solid stone walls with gates where
   the roads exit. Plazas hold a merchant, blacksmith, wizard, innkeeper and
   wandering villagers; houses (tavern, shop, smithy, tower, cottages) ring the
   square with doors to walk in through. Towns are sanctuaries: monsters will
@@ -110,8 +118,9 @@ so it also runs straight from the filesystem.
 | `L` (title) | Cycle language |
 
 In shops: numbers buy (or sell, in the sell view), `v` toggles views,
-`Esc` leaves. At the smith: `u` opens the upgrade workbench. At the inn:
-`1` rests for gold.
+`Esc` leaves. At the smith: `u` opens the upgrade workbench. At the wizard:
+`e` opens the enchanting table. At the inn: `1` rests for gold. Bump a
+locked dungeon door while carrying an Iron Key to open it.
 
 ## Symbols
 
@@ -119,8 +128,9 @@ In shops: numbers buy (or sell, in the sell view), `v` toggles views,
 @ you        * amulet      $ gold         ! potion       ? scroll
 ) weapon     [ armor       + door / gate
 % ore vein   f herb patch  (walk onto them to gather)
++ locked dungeon door (needs an Iron Key)
 ~ water      : sand        , grass        Y forest       ^ hills
-A mountains  = swamp       . road         # city wall
+A mountains  = swamp       . road         # city wall / dungeon wall
 ```
 
 Monsters: `r` rat, `b` bat, `k` kobold, `g` goblin, `c` cultist, `w` warg,
@@ -168,12 +178,15 @@ node test/smoke.js
 ```
 
 It checks seed determinism, world connectivity (every town and the shrine
-reachable from home, gates in every city wall), trading and inn economy, gear
-slots and auto-equip, gather nodes (harvest, spend, respawn), smith upgrades
-(costs, consumption, caps), town sanctuary rules, i18n fallback and coverage
-of every key in all five languages, save round-trips including v2 migration,
-and runs randomized bot games asserting world invariants (nothing inside
-solids, no stacked entities, HP/mana bounds, monsters kept out of towns).
+reachable from home, gates in every city wall), dungeon generation (walls
+solid, doors locked, tier-scaled contents, guard keys), locked-door
+interaction (key consumption, persistence), enchanting (pools, costs,
+effects, refusal paths), trading and inn economy, gear slots and auto-equip,
+gather nodes (harvest, spend, respawn), smith upgrades (costs, consumption,
+caps), town sanctuary rules, i18n fallback and coverage of every key in all
+five languages, save round-trips including v2 migration, and runs randomized
+bot games asserting world invariants (nothing inside solids, no stacked
+entities, HP/mana bounds, monsters kept out of towns).
 
 ## License
 

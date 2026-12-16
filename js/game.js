@@ -61,6 +61,8 @@
         shrine: gen.shrine,
         buildings: gen.buildings,
       },
+      dungeons: gen.dungeons || [],
+      openedDoors: [],
       monsters: [],
       items: [],
       npcs: [],
@@ -131,6 +133,11 @@
     var p = state.player;
     var town = Game.inTown(state, p.x, p.y);
     if (town) return town.name;
+    var dgs = state.dungeons || [];
+    for (var di = 0; di < dgs.length; di++) {
+      var dg = dgs[di];
+      if (p.x >= dg.x0 && p.x <= dg.x1 && p.y >= dg.y0 && p.y <= dg.y1) return RL.t(dg.nameKey);
+    }
     if (cheb(p.x, p.y, state.map.shrine.x, state.map.shrine.y) <= 5) return RL.t("bio.shrine");
     return RL.t(RL.BIOMES[World.biomeAt(state.map, p.x, p.y)].name);
   };
@@ -332,12 +339,77 @@
         else if (roll < 0.82) item = weaponItem(rng, ring);
         else if (roll < 0.9) item = armorItem(rng, ring);
         else item = gearItem(rng, ring, RL.GEAR_SLOTS[rng.int(RL.GEAR_SLOTS.length)]);
+        // keys turn up in the wilds too
+        if (rng.chance(0.08)) item = { kind: "key", nameKey: "item.key" };
       }
       item.x = lpos.x; item.y = lpos.y; item.id = state.nextId++;
       state.items.push(item);
     }
 
+    populateDungeons(state);
     World.computeFov(state.map, state.player.x, state.player.y);
+  }
+
+  /* Fill each dungeon: tier-scaled monsters, raw-material piles, treasure,
+     and (keeps & vaults) a spare key. Own RNG stream - world layout stays
+     independent of dungeon contents. */
+  function populateDungeons(state) {
+    var rng = RL.makeRng(state.seed + "::dungeon-content");
+    for (var di = 0; di < state.dungeons.length; di++) {
+      var dg = state.dungeons[di];
+      var mt = dg.tier === 0 ? 1 : dg.tier === 1 ? 3 : 4;
+      var pool = eligibleTypes(mt);
+      var ix, iy, tries;
+      var count = 4 + dg.tier * 2 + rng.int(3);
+      for (var mi = 0; mi < count; mi++) {
+        for (tries = 0; tries < 60; tries++) {
+          ix = dg.x0 + 1 + rng.int(dg.x1 - dg.x0 - 1);
+          iy = dg.y0 + 1 + rng.int(dg.y1 - dg.y0 - 1);
+          if (occupied(state, ix, iy)) continue;
+          break;
+        }
+        if (tries >= 60) continue;
+        makeMonster(state, rng, pool[rng.int(pool.length)], ix, iy, mt,
+          rng.chance(0.15 + dg.tier * 0.15));
+      }
+      var piles = 3 + dg.tier * 2 + rng.int(2);
+      for (var li = 0; li < piles; li++) {
+        for (tries = 0; tries < 60; tries++) {
+          ix = dg.x0 + 1 + rng.int(dg.x1 - dg.x0 - 1);
+          iy = dg.y0 + 1 + rng.int(dg.y1 - dg.y0 - 1);
+          if (occupied(state, ix, iy)) continue;
+          break;
+        }
+        if (tries >= 60) continue;
+        var roll = rng.next();
+        var item;
+        if (roll < 0.4) {
+          var mat = rng.chance(0.6) ? "ore" : "dust";
+          item = {
+            kind: "material", mat: mat, nameKey: RL.MATERIALS[mat].nameKey,
+            count: 2 + dg.tier + rng.int(2),
+          };
+        } else if (roll < 0.65) {
+          item = { kind: "gold", amount: rng.range(15, 40) + dg.tier * rng.range(15, 30) };
+        } else if (roll < 0.85) {
+          item = potionItem(rng);
+        } else {
+          item = rng.chance(0.5) ? weaponItem(rng, dg.tier * 2) : armorItem(rng, dg.tier * 2);
+        }
+        item.x = ix; item.y = iy; item.id = state.nextId++;
+        state.items.push(item);
+      }
+      // keeps and vaults guard a spare key
+      if (dg.tier >= 1) {
+        for (tries = 0; tries < 150; tries++) {
+          ix = dg.x0 + 1 + rng.int(dg.x1 - dg.x0 - 1);
+          iy = dg.y0 + 1 + rng.int(dg.y1 - dg.y0 - 1);
+          if (occupied(state, ix, iy)) continue;
+          state.items.push({ id: state.nextId++, kind: "key", nameKey: "item.key", x: ix, y: iy });
+          break;
+        }
+      }
+    }
   }
 
   // ---------------------------------------------------------------- item factories
@@ -433,6 +505,7 @@
       { kind: "potion", ptype: "boon", nameKey: "item.boon", price: RL.ITEM_VALUE.boon },
       { kind: "scroll", sid: "fireball", nameKey: "item.scroll.fireball", price: RL.ITEM_VALUE.fireball },
       { kind: "scroll", sid: "teleport", nameKey: "item.scroll.teleport", price: RL.ITEM_VALUE.teleport },
+      { kind: "key", nameKey: "item.key", price: 90 },
       priceItem(rng, "weapon", tier),
     ];
   }
@@ -507,6 +580,11 @@
   Game.sellItem = function (state, shop, invIdx) {
     var it = state.player.inv[invIdx];
     if (!it) return false;
+    if (it.kind === "key") {
+      // shops do not buy keys back - they gate dungeons
+      Game.log(state, RL.t("log.nosellkey"), "dim");
+      return false;
+    }
     var price = Game.sellPrice(it);
     state.player.gold += price;
     // selling takes one unit; the rest of the stack stays put
@@ -640,6 +718,67 @@
     return true;
   };
 
+  // ---------------------------------------------------------------- enchanting
+  /* The wizard binds one random enchantment onto a piece of gear (gold +
+     ether dust). One enchant per piece; weapons and wearables draw from
+     different pools (RL.ENCH). */
+  Game.enchantable = function (state) {
+    var p = state.player, out = [];
+    var worn = [
+      { item: p.weapon, label: "slot.weapon" },
+      { item: p.armor, label: "slot.chest" },
+      { item: p.head, label: "slot.head" },
+      { item: p.hands, label: "slot.hands" },
+      { item: p.feet, label: "slot.feet" },
+    ];
+    for (var i = 0; i < worn.length; i++) {
+      if (worn[i].item && !worn[i].item.ench) out.push({ item: worn[i].item, label: worn[i].label });
+    }
+    for (var j = 0; j < p.inv.length; j++) {
+      var it = p.inv[j];
+      if (!slotOf(it) || it.ench) continue;
+      var label = it.kind === "gear" ? "slot." + it.slot
+        : it.kind === "armor" ? "slot.chest" : "slot.weapon";
+      out.push({ item: it, label: label });
+    }
+    return out;
+  };
+
+  Game.doEnchant = function (state, entry) {
+    if (!entry || !entry.item) return false;
+    var p = state.player, it = entry.item;
+    if (it.ench) {
+      Game.log(state, RL.t("log.enchalready", { name: itemName(it) }), "dim");
+      return false;
+    }
+    var pool = it.kind === "weapon" ? RL.ENCH.weapon : RL.ENCH.armor;
+    if (p.gold < CFG.ENCH_GOLD) {
+      sfx("denied");
+      Game.log(state, RL.t("log.enchpoor", { g: CFG.ENCH_GOLD }), "dim");
+      return false;
+    }
+    var need = CFG.ENCH_DUST;
+    if (Game.countMat(state, "dust") < need) {
+      sfx("denied");
+      Game.log(state, RL.t("log.needmat", { n: need, name: RL.t(RL.MATERIALS.dust.nameKey) }), "dim");
+      return false;
+    }
+    // spend dust (stack-aware) and gold, then bind a random enchantment
+    for (var i = p.inv.length - 1; i >= 0 && need > 0; i--) {
+      var slot = p.inv[i];
+      if (slot.kind !== "material" || slot.mat !== "dust") continue;
+      var take = Math.min(need, slot.count || 1);
+      slot.count = (slot.count || 1) - take;
+      need -= take;
+      if (slot.count <= 0) { p.inv.splice(i, 1); i--; }
+    }
+    p.gold -= CFG.ENCH_GOLD;
+    it.ench = pool[state.rng.int(pool.length)];
+    sfx("levelup");
+    Game.log(state, RL.t("log.enchanted", { name: itemName(it), ench: RL.t("ench." + it.ench) }), "lvl");
+    return true;
+  };
+
   Game.innRest = function (state) {
     var p = state.player;
     var cost = 10 + p.level * 4 + Game.ringAt(state, p.x, p.y) * 4;
@@ -680,6 +819,18 @@
     }
     var dodge = clamp(0.05 + p.dex * 0.01 + cls.dodgeBonus, 0, 0.45);
     var crit = clamp(0.04 + p.dex * 0.006 + (p.cls === "rogue" ? 0.05 : 0), 0, 0.4);
+    // enchantments bound by the wizard, summed across all worn pieces
+    var ench = { might: 0, keen: 0, turtle: 0, vigor: 0, swift: 0 };
+    var allWorn = [p.weapon, p.armor, p.head, p.hands, p.feet];
+    for (var ei = 0; ei < allWorn.length; ei++) {
+      if (allWorn[ei] && allWorn[ei].ench && ench[allWorn[ei].ench] != null) ench[allWorn[ei].ench]++;
+    }
+    melee[0] += RL.ENCH_FX.might.melee * ench.might;
+    melee[1] += RL.ENCH_FX.might.melee * ench.might;
+    def += RL.ENCH_FX.turtle.def * ench.turtle;
+    maxHp += RL.ENCH_FX.vigor.hp * ench.vigor;
+    dodge = clamp(dodge + RL.ENCH_FX.swift.dodge * ench.swift, 0, 0.45);
+    crit = clamp(crit + RL.ENCH_FX.keen.crit * ench.keen, 0, 0.4);
     return { maxHp: maxHp, maxMana: maxMana, melee: melee, def: def, dodge: dodge, crit: crit, strBonus: strBonus };
   };
 
@@ -737,6 +888,11 @@
         : RL.t("log.kill", { m: name, x: mob.xp }), "kill");
     state.player.kills++;
     removeMonster(state, mob);
+    // elites sometimes carry a dungeon key
+    if (mob.elite && state.rng.chance(0.3)) {
+      dropItem(state, { kind: "key", nameKey: "item.key" }, mob.x, mob.y);
+      Game.log(state, RL.t("log.keydrop"), "loot");
+    }
     Game.gainXp(state, mob.xp);
   }
 
@@ -1292,6 +1448,31 @@
     if (npc) { talkTo(state, npc); return false; } // talking is free
     var mob = monsterAt(state, nx, ny);
     if (mob) { playerAttack(state, mob); return true; }
+    // locked dungeon doors: bumping spends a key, otherwise nothing happens
+    if (World.biomeAt(state.map, nx, ny) === 15) {
+      var keyI = -1;
+      for (var ki = 0; ki < p.inv.length; ki++) {
+        if (p.inv[ki].kind === "key") { keyI = ki; break; }
+      }
+      if (keyI === -1) {
+        Game.log(state, RL.t("log.locked"), "dim");
+        return false; // free: the door stays shut
+      }
+      p.inv.splice(keyI, 1);
+      var dIdx = World.idx(nx, ny);
+      state.map.biome[dIdx] = 14; // now a passable, open doorway
+      state.map.pass[dIdx] = 1;
+      var dgs2 = state.dungeons || [];
+      for (var dj = 0; dj < dgs2.length; dj++) {
+        if (dgs2[dj].doorX === nx && dgs2[dj].doorY === ny &&
+            state.openedDoors.indexOf(dj) === -1) {
+          state.openedDoors.push(dj);
+        }
+      }
+      sfx("equip");
+      Game.log(state, RL.t("log.dooropen"), "npc");
+      return true; // the turn goes into turning the key
+    }
     if (!World.passAt(state.map, nx, ny)) return false; // solid terrain: free
     var wasTown = Game.inTown(state, p.x, p.y);
     p.x = nx; p.y = ny;

@@ -338,6 +338,69 @@
       }
     }
 
+    // ------------------------------------------------------------ dungeons
+    // Walled compounds with a locked door, stamped only onto natural
+    // terrain and kept clear of towns, the shrine and each other. Tier
+    // follows the danger ring at the site: crypt / keep / vault.
+    var dungeons = [];
+    var drng = RL.makeRng(seedStr + "::dungeon");
+    var DUNGEON_TIERS = ["crypt", "keep", "vault"];
+    function ringAtPt(x, y) {
+      var ddx = x - towns[0].x, ddy = y - towns[0].y;
+      return Math.min(CFG.RING_MAX, Math.floor(Math.sqrt(ddx * ddx + ddy * ddy) / CFG.RING_SIZE));
+    }
+    for (var dgTry = 0; dgTry < CFG.DUNGEONS * 60 && dungeons.length < CFG.DUNGEONS; dgTry++) {
+      var dw = drng.range(11, 17), dh = drng.range(9, 13);
+      var dcx = drng.range(20, W - 21), dcy = drng.range(18, H - 19);
+      var dx0 = dcx - (dw >> 1), dy0 = dcy - (dh >> 1);
+      var dx1 = dx0 + dw - 1, dy1 = dy0 + dh - 1;
+      if (dx0 < 2 || dy0 < 2 || dx1 > W - 3 || dy1 > H - 3) continue;
+      // clear of towns, shrine and other dungeons
+      var dgOk = true;
+      for (var dtt = 0; dtt < towns.length; dtt++) {
+        if (cheb(dcx, dcy, towns[dtt].x, towns[dtt].y) <= CFG.TOWN_SAFE + 8) { dgOk = false; break; }
+      }
+      if (dgOk && cheb(dcx, dcy, shrine.x, shrine.y) <= 10) dgOk = false;
+      for (var dot = 0; dot < dungeons.length && dgOk; dot++) {
+        var od = dungeons[dot];
+        if (cheb(dcx, dcy, (od.x0 + od.x1) >> 1, (od.y0 + od.y1) >> 1) <= Math.max(dw, dh) + 10) dgOk = false;
+      }
+      if (!dgOk) continue;
+      // only stamp onto natural, passable terrain (no roads/houses/water)
+      for (var dyy = dy0 - 1; dyy <= dy1 + 1 && dgOk; dyy++) {
+        for (var dxx = dx0 - 1; dxx <= dx1 + 1; dxx++) {
+          if (!inBounds(dxx, dyy)) { dgOk = false; break; }
+          var db = biome[idx(dxx, dyy)];
+          if (db !== 2 && db !== 3 && db !== 4 && db !== 5 && db !== 7) { dgOk = false; break; }
+        }
+      }
+      if (!dgOk) continue;
+
+      var ring = ringAtPt(dcx, dcy);
+      var tier = ring <= 1 ? 0 : ring <= 3 ? 1 : 2;
+      // stamp: floor inside, wall ring, one locked door
+      for (var dby = dy0; dby <= dy1; dby++) {
+        for (var dbx = dx0; dbx <= dx1; dbx++) {
+          var per = (dbx === dx0 || dbx === dx1 || dby === dy0 || dby === dy1);
+          biome[idx(dbx, dby)] = per ? 13 : 11;
+          pass[idx(dbx, dby)] = per ? 0 : 1;
+        }
+      }
+      var side = drng.int(4);
+      var doorX, doorY;
+      if (side === 0) { doorX = (dx0 + dx1) >> 1; doorY = dy0; }
+      else if (side === 1) { doorX = (dx0 + dx1) >> 1; doorY = dy1; }
+      else if (side === 2) { doorX = dx0; doorY = (dy0 + dy1) >> 1; }
+      else { doorX = dx1; doorY = (dy0 + dy1) >> 1; }
+      biome[idx(doorX, doorY)] = 15; // locked until a key turns it
+      pass[idx(doorX, doorY)] = 0;
+
+      dungeons.push({
+        id: dungeons.length, tier: tier, nameKey: "dungeon." + DUNGEON_TIERS[tier],
+        x0: dx0, y0: dy0, x1: dx1, y1: dy1, doorX: doorX, doorY: doorY,
+      });
+    }
+
     // ------------------------------------------------------------ gather nodes
     // Deterministic hash scatter (no game RNG): ore veins on hills, herb
     // patches in forests & swamps. Town sanctuaries and the shrine precinct
@@ -360,7 +423,10 @@
       }
     }
 
-    return { pass: pass, biome: biome, towns: towns, shrine: shrine, buildings: buildings, nodes: nodes };
+    return {
+      pass: pass, biome: biome, towns: towns, shrine: shrine,
+      buildings: buildings, nodes: nodes, dungeons: dungeons,
+    };
   };
 
   // ------------------------------------------------------------ helpers

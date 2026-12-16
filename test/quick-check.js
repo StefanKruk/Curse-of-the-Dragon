@@ -124,5 +124,26 @@ check("kill message has no raw placeholders", last.indexOf("{") === -1 && last.i
   check("selling decrements the stack", st.player.inv[0].count === 2);
 }
 
+// dungeons: locked door opens with a key, enchant applies
+{
+  const st = RL.Game.newGame("qc-dun", "warrior");
+  check("dungeons exist", st.dungeons.length === RL.CFG.DUNGEONS);
+  const dg = st.dungeons[0];
+  let spot = null;
+  for (const d of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    if (RL.World.passAt(st.map, dg.doorX + d[0], dg.doorY + d[1])) { spot = d; break; }
+  }
+  st.player.x = dg.doorX + spot[0]; st.player.y = dg.doorY + spot[1];
+  RL.Game.act(st, { type: "move", dx: -spot[0], dy: -spot[1] });
+  check("door locked without key", st.map.biome[RL.World.idx(dg.doorX, dg.doorY)] === 15);
+  st.player.inv.push({ kind: "key", nameKey: "item.key" });
+  RL.Game.act(st, { type: "move", dx: -spot[0], dy: -spot[1] });
+  check("door opens with key", st.map.biome[RL.World.idx(dg.doorX, dg.doorY)] === 14);
+  st.player.gold = 500;
+  st.player.inv.push({ kind: "material", mat: "dust", nameKey: "mat.dust", count: 3 });
+  RL.Game.doEnchant(st, { item: st.player.weapon });
+  check("weapon enchanted", !!st.player.weapon.ench);
+}
+
 console.log(fails === 0 ? "QUICK CHECK PASSED" : "QUICK CHECK FAILED");
 process.exit(fails === 0 ? 0 : 1);

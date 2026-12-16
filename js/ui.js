@@ -99,6 +99,11 @@
     return k ? " [" + t(k) + "]" : "";
   }
 
+  /* " of Might"-style suffix for enchanted pieces. */
+  function enchTag(it) {
+    return it && it.ench ? " " + t("ench." + it.ench) : "";
+  }
+
   function linesToHtml(lines) {
     var out = [];
     for (var i = 0; i < lines.length; i++) {
@@ -338,13 +343,13 @@
     var wPlus = p.weapon ? (p.weapon.plus || 0) : 0;
     C.push({
       t: ") " + (p.weapon
-        ? p.weapon.name + " (" + (p.weapon.dmg[0] + wPlus) + "-" + (p.weapon.dmg[1] + wPlus) + ")"
+        ? p.weapon.name + enchTag(p.weapon) + " (" + (p.weapon.dmg[0] + wPlus) + "-" + (p.weapon.dmg[1] + wPlus) + ")"
         : t("st.fist")),
       c: "c-equip",
     });
     C.push({
       t: "[ " + (p.armor
-        ? p.armor.name + " (" + (p.armor.def + (p.armor.plus || 0)) + ")"
+        ? p.armor.name + enchTag(p.armor) + " (" + (p.armor.def + (p.armor.plus || 0)) + ")"
         : t("st.noarmor")),
       c: "c-equip",
     });
@@ -354,7 +359,7 @@
       var sg = p[RL.GEAR_SLOTS[sgi]];
       if (sg) {
         C.push({
-          t: SLOT_ICON[RL.GEAR_SLOTS[sgi]] + " " + sg.name + " (" + (sg.def + (sg.plus || 0)) + ")",
+          t: SLOT_ICON[RL.GEAR_SLOTS[sgi]] + " " + sg.name + enchTag(sg) + " (" + (sg.def + (sg.plus || 0)) + ")",
           c: "c-equip",
         });
       } else {
@@ -493,8 +498,9 @@
     var o = UI.overlay;
     if (!o) return;
     var state = UI.state;
-    // the menu and the upgrade workbench carry long info lines: wider box
-    var wideBox = o.name === "menu" || (o.name === "shop" && o.data.mode === "upgrade");
+    // the menu, workbench and enchanting table carry long info lines: wider box
+    var wideBox = o.name === "menu" ||
+      (o.name === "shop" && (o.data.mode === "upgrade" || o.data.mode === "enchant"));
     var CW = wideBox ? 70 : 58;
     var lines;
 
@@ -508,7 +514,7 @@
       for (var i = 0; i < inv.length; i++) {
         var it = inv[i];
         var label = (i + 1) + ". " + itemName(it) +
-          ((it.count || 1) > 1 ? " ×" + it.count : "") + slotTag(it);
+          ((it.count || 1) > 1 ? " ×" + it.count : "") + slotTag(it) + enchTag(it);
         var extra = "";
         var itPlus = it.plus || 0;
         if (it.kind === "weapon") {
@@ -612,7 +618,27 @@
       var S = [];
       S.push({ segs: [[t("shop.purse", { g: state.player.gold }), "c-gold"]] });
       S.push({ t: "", c: "c-text" });
-      if (o.data.mode === "upgrade") {
+      if (o.data.mode === "enchant") {
+        shopTitle = t("shop.enchant");
+        var enchList = RL.Game.enchantable(state);
+        if (enchList.length === 0) S.push({ t: t("inv.empty"), c: "c-dim" });
+        var enchShown = Math.min(enchList.length, 9);
+        var enchCanPay = state.player.gold >= CFG.ENCH_GOLD &&
+          RL.Game.countMat(state, "dust") >= CFG.ENCH_DUST;
+        for (var en = 0; en < enchShown; en++) {
+          var eent = enchList[en];
+          S.push({
+            t: " " + (en + 1) + ". " + eent.item.name + " [" + t(eent.label) + "]   " +
+              CFG.ENCH_GOLD + "g + " + CFG.ENCH_DUST + "× " + RL.t(RL.MATERIALS.dust.nameKey),
+            c: enchCanPay ? "c-mana" : "c-dim",
+          });
+        }
+        if (enchList.length > enchShown) {
+          S.push({ t: t("shop.moreitems", { n: enchList.length - enchShown }), c: "c-dim" });
+        }
+        S.push({ t: "", c: "c-text" });
+        S.push({ t: t("shop.enchanthint"), c: "c-dim" });
+      } else if (o.data.mode === "upgrade") {
         shopTitle = t("shop.upgrade");
         var upList = RL.Game.upgradable(state);
         if (upList.length === 0) S.push({ t: t("inv.empty"), c: "c-dim" });
@@ -635,7 +661,7 @@
               " → " + (eIt.dmg[0] + ePlus + 1) + "-" + (eIt.dmg[1] + ePlus + 1)
             : t("shop.def") + " " + (eIt.def + ePlus) + " → " + (eIt.def + ePlus + 1);
           S.push({
-            t: " " + (u + 1) + ". " + eIt.name + " [" + t(ent.label) + "] " + gain +
+            t: " " + (u + 1) + ". " + eIt.name + enchTag(eIt) + " [" + t(ent.label) + "] " + gain +
               "   " + eCost.mats + "× " + RL.t(RL.MATERIALS[eCost.mat].nameKey) + ", " + eCost.gold + "g",
             c: canDo ? "c-gold" : "c-dim",
           });
@@ -688,6 +714,9 @@
         if (shop.kind === "smith") {
           S.push({ t: t("shop.smithhint"), c: "c-dim" });
         }
+        if (shop.kind === "wizard") {
+          S.push({ t: t("shop.wizardhint"), c: "c-dim" });
+        }
       }
       lines = boxLines(shopTitle + " - " + town.name, S, CW, "c-border");
     }
@@ -735,6 +764,11 @@
         { t: t("help.m1"), c: "c-text" },
         { t: t("help.m2"), c: "c-text" },
         { t: t("help.m3"), c: "c-text" },
+        { t: "", c: "c-text" },
+        { t: t("help.dun"), c: "c-title2" },
+        { t: t("help.d1"), c: "c-text" },
+        { t: t("help.d2"), c: "c-text" },
+        { t: t("help.e1"), c: "c-text" },
         { t: "", c: "c-text" },
         { t: t("help.symbols"), c: "c-title2" },
         { t: t("help.s1"), c: "c-text" },

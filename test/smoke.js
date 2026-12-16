@@ -1536,7 +1536,7 @@ section("i18n coverage for gear & materials");
     "phase.label", "phase.dawn", "phase.day", "phase.dusk", "phase.night",
     "log.nightfall", "log.dawndissolve",
     "achv.title", "achv.firstkill", "achv.unique", "achv.ring5", "achv.survive",
-    "achv.win", "achv.close", "menu.achv",
+    "achv.win", "achv.close", "menu.achv", "st.quests",
   ];
   const saved = RL.lang;
   const missing = [];

@@ -73,7 +73,9 @@ and switchable on the title screen.
   Cooldown abilities tick down live in the status panel and help bar.
 - **NPC quests** — one villager per town offers a templated fetch or kill quest
   ("bring 4 Iron Ore", "slay 3 skeletons in ring 2"). Progress tracks as you
-  gather and fight; turning it in pays gold (and sometimes a dungeon key), once.
+  gather and fight; active quests and their `[x/n]` counters sit in the status
+  panel at all times (`!` when ready to turn in), with the full list in the
+  journal. Turning one in pays gold (and sometimes a dungeon key), once.
 - **Alchemy** — the inn doubles as a laboratory: press `b` to brew potions from
   gathered ore and ether dust (no gold needed), a second sink for your hoard.
 - **Dungeon puzzles** — every other dungeon hides a lever (`L`, bump to pull),

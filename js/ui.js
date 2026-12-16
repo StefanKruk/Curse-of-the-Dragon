@@ -476,6 +476,28 @@
       var mc = RL.Game.countMat(state, mk);
       if (mc > 0) C.push({ t: RL.t(RL.MATERIALS[mk].nameKey) + ": " + mc, c: "c-stat" });
     }
+    // always-visible quest tracker: live progress per active quest, with the
+    // ready-to-turn-in state highlighted ("!" + points color)
+    var qActS = p.quests || [];
+    if (qActS.length) {
+      C.push({ t: t("st.quests"), c: "c-title2" });
+      for (var qts = 0; qts < qActS.length; qts++) {
+        var qdefS = null;
+        for (var qtd = 0; qtd < state.quests.length; qtd++) {
+          if (state.quests[qtd].qid === qActS[qts].qid) qdefS = state.quests[qtd];
+        }
+        if (!qdefS) continue;
+        var qprog = RL.Game.questProgress(state, qdefS, qActS[qts]);
+        var qrdy = RL.Game.questComplete(state, qdefS, qActS[qts]);
+        // counter first: the panel clips long lines, and the progress count
+        // is the part you never want to lose
+        C.push({
+          t: (qrdy ? "! " : "- ") + "[" + qprog + "/" + qdefS.n + "] " +
+            RL.Game.questText(state, qdefS),
+          c: qrdy ? "c-points" : "c-text",
+        });
+      }
+    }
     C.push({ t: t("st.ring", { r: ring, max: CFG.RING_MAX }), c: ring >= 3 ? "c-hpbar-low" : "c-dim" });
     // persistent audio state, so the M/X toggles are always verifiable
     var soundOn = !RL.Sound.muted();

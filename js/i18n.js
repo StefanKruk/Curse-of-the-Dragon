@@ -76,7 +76,7 @@
     "inv.title": "INVENTORY",
     "inv.empty": "Your pack is empty.",
     "inv.empty2": "Walk over items to pick them up.",
-    "inv.hint": "Press a number to use / equip.",
+    "inv.hint": "W/S or arrows select · Enter use/equip · 1-9 quick use",
     "inv.close": "[Esc] or [i] to close",
 
     "train.title": "TRAINING",
@@ -274,7 +274,7 @@
     "inv.title": "ZAINO",
     "inv.empty": "Il tuo zaino è vuoto.",
     "inv.empty2": "Cammina sugli oggetti per raccoglierli.",
-    "inv.hint": "Premi un numero per usare / equipaggiare.",
+    "inv.hint": "W/S o frecce selezionano · Invio usa/equipaggia · 1-9 rapido",
     "inv.close": "[Esc] o [i] per chiudere",
 
     "train.title": "ALLENAMENTO",
@@ -472,7 +472,7 @@
     "inv.title": "INVENTAIRE",
     "inv.empty": "Ton sac est vide.",
     "inv.empty2": "Marche sur les objets pour les ramasser.",
-    "inv.hint": "Appuie sur un numéro pour utiliser / équiper.",
+    "inv.hint": "W/S ou flèches : sélection · Entrée : utiliser/équiper · 1-9 : rapide",
     "inv.close": "[Échap] ou [i] pour fermer",
 
     "train.title": "ENTRAÎNEMENT",
@@ -670,7 +670,7 @@
     "inv.title": "INVENTAR",
     "inv.empty": "Dein Beutel ist leer.",
     "inv.empty2": "Geh über Gegenstände, um sie aufzuheben.",
-    "inv.hint": "Drücke eine Zahl zum Benutzen / Ausrüsten.",
+    "inv.hint": "W/S oder Pfeile wählen · Enter benutzt/rüstet aus · 1-9 schnell",
     "inv.close": "[Esc] oder [i] schließen",
 
     "train.title": "TRAINING",
@@ -868,7 +868,7 @@
     "inv.title": "INVENTARIS",
     "inv.empty": "Je tas is leeg.",
     "inv.empty2": "Loop over voorwerpen om ze op te pakken.",
-    "inv.hint": "Druk op een nummer om te gebruiken / uit te rusten.",
+    "inv.hint": "W/S of pijlen selecteren · Enter gebruikt/uitrust · 1-9 snel",
     "inv.close": "[Esc] of [i] sluiten",
 
     "train.title": "TRAINING",

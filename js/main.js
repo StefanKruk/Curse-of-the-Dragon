@@ -371,7 +371,7 @@
       if (ability) { e.preventDefault(); act({ type: "ability", ability: ability }); }
       return;
     }
-    if (lk === "i" || key === "I") { e.preventDefault(); RL.UI.showOverlay("inventory"); return; }
+    if (lk === "i" || key === "I") { e.preventDefault(); RL.UI.showOverlay("inventory", { cursor: 0 }); return; }
     if (lk === "g" || key === "G") { e.preventDefault(); RL.UI.showOverlay("gear"); return; }
     if (lk === "t" || key === "T") { e.preventDefault(); RL.UI.showOverlay("train"); return; }
     if (key === "S") { e.preventDefault(); doManualSave(); return; }
@@ -427,11 +427,34 @@
     }
     if (name === "inventory") {
       if (key === "Escape" || key === "i" || key === "I") { RL.UI.hideOverlay(); return; }
+      var invNow = state.player.inv;
+      var cur = RL.UI.overlay.data.cursor || 0;
+      // W/S or arrow keys move the cursor; Enter uses the selected item
+      // (onKeydown already preventDefault()ed before dispatching here)
+      if (key === "w" || key === "W" || key === "ArrowUp") {
+        RL.UI.overlay.data.cursor = Math.max(0, cur - 1);
+        RL.UI.renderOverlay();
+        return;
+      }
+      if (key === "s" || key === "S" || key === "ArrowDown") {
+        RL.UI.overlay.data.cursor = Math.min(invNow.length - 1, cur + 1);
+        RL.UI.renderOverlay();
+        return;
+      }
+      if (key === "Enter" || key === " ") {
+        if (cur < invNow.length) {
+          RL.Game.useItem(state, cur);
+          RL.UI.overlay.data.cursor = Math.min(cur, Math.max(0, invNow.length - 1));
+          RL.UI.renderAll(state); // keeps overlay open, re-renders it
+        }
+        return;
+      }
       if (key >= "1" && key <= "9") {
         var idx = parseInt(key, 10) - 1;
-        if (idx < state.player.inv.length) {
+        if (idx < invNow.length) {
           RL.Game.useItem(state, idx);
-          RL.UI.renderAll(state); // keeps overlay open, re-renders it
+          RL.UI.overlay.data.cursor = Math.min(idx, Math.max(0, invNow.length - 1));
+          RL.UI.renderAll(state);
         }
         return;
       }

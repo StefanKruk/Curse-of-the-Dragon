@@ -28,7 +28,8 @@ and switchable on the title screen.
 - **Trade** — bump an NPC to open their shop: numbers buy, `v` toggles the
   sell view. Weapons and armor show their stats (and what you currently wear)
   right in the shop list. The inn heals you for gold. Villagers make small
-  talk.
+  talk. Consumables and materials **stack** into counted entries
+  (`Healing Potion ×3`), so your pack stays tidy; selling takes one unit.
 - **Gear slots** — besides weapon and chest armor you can wear head, hands and
   feet gear; every slot is visible in the status panel, the `g` menu lists all
   slots with their gear types and totals, and every listing tags each piece
@@ -49,8 +50,9 @@ and switchable on the title screen.
   loot. Natural HP regeneration is deliberately slow: potions and the inn are
   how you stay alive.
 - **Save & continue** — one-click save to `localStorage` (plus autosaves every
-  30 turns and on page close). Continue your run from the title screen later.
-  Permadeath: dying deletes the save.
+  30 turns and on page close; a new game is stored immediately). Continue your
+  run from the title screen later or via the `Esc` menu. Permadeath: dying
+  deletes the save. Old save keys migrate automatically.
 - **4 classes, 4 distinct playstyles** — every class carries two skills:
   - **Warrior** — tanky bruiser: **Mighty Slam** (double melee damage) and
     **Second Wind** (recover 25% max HP), on cooldowns.

@@ -521,7 +521,11 @@
           : it.kind === "material" ? "c-stat"
           : it.kind === "potion" ? (it.ptype === "heal" ? "c-heal" : it.ptype === "mana" ? "c-mana" : "c-boon")
           : "c-scroll";
-        C.push({ t: label + extra, c: col });
+        if (i === (o.data.cursor || 0)) {
+          C.push({ segs: [["> ", "c-points"], [label + extra, "c-points"]] });
+        } else {
+          C.push({ t: label + extra, c: col });
+        }
       }
       C.push({ t: "", c: "c-text" });
       C.push({ t: t("inv.hint"), c: "c-dim" });

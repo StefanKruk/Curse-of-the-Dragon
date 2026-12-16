@@ -503,10 +503,13 @@ section("Gather nodes & materials");
     target.ready === false && target.respawnAt === turnAtStep + RL.CFG.NODE_RESPAWN);
 
   // walking over it again while spent yields nothing
-  const matCount = st.player.inv.filter(i => i.kind === "material").length;
+  // (count UNITS: harvesting merges into stacks, entries stay put)
+  const matUnits = () => st.player.inv.filter(i => i.kind === "material")
+    .reduce((a, i) => a + (i.count || 1), 0);
+  const matCount = matUnits();
   RL.Game.act(st, { type: "move", dx: 1, dy: 0 });
   RL.Game.act(st, { type: "move", dx: -1, dy: 0 });
-  check("spent node yields nothing", st.player.inv.filter(i => i.kind === "material").length === matCount);
+  check("spent node yields nothing", matUnits() === matCount);
 
   // after the respawn interval it works again
   // (the player stands ON the node after the check above: step off, then back on)
@@ -515,7 +518,7 @@ section("Gather nodes & materials");
   check("node respawns after its interval", target.ready === true);
   RL.Game.act(st, { type: "move", dx: 1, dy: 0 });
   RL.Game.act(st, { type: "move", dx: -1, dy: 0 });
-  check("respawned node yields again", st.player.inv.filter(i => i.kind === "material").length > matCount);
+  check("respawned node yields again", matUnits() > matCount);
 }
 
 // ---------------------------------------------------------------- smithing
@@ -693,7 +696,8 @@ section("Item stacking");
   check("sold unit enters stock without a count",
     shop.stock.some(i => i.kind === "material" && i.count == null));
 
-  // upgrades consume from stacks
+  // upgrades consume from stacks (isolated: exactly one dust stack present)
+  st.player.inv = st.player.inv.filter(i => i.kind !== "material");
   p.gold = 1000;
   p.inv.push({ kind: "material", mat: "dust", nameKey: "mat.dust", count: 5 });
   const dustEntry = p.inv[p.inv.length - 1];

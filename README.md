@@ -231,7 +231,9 @@ js/rng.js       seeded PRNG (xmur3 + sfc32), serializable state
 js/i18n.js      translations (en/it/fr/de/nl) + EN fallback
 js/sound.js     WebAudio synth effects (no audio files), mute persistence
 js/music.js     procedural background music sequencer (title/town/wild)
-js/data.js      tuning constants, biomes, classes, monsters, shops
+js/data.js      tuning constants, biomes, monsters, shops
+js/characters/  one file per playable character, registered into RL.CLASSES
+js/quests/      core.js engine + one file per quest, registered into RL.Quests
 js/model.js     data-object model: PlayerState/MapState/GameState classes
                 owning their fields and behavior; shared primitives on RL.G;
                 typedefs document every data shape

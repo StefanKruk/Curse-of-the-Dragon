@@ -5,7 +5,7 @@ Static, dependency-free browser ASCII roguelike ("Curse of the Dragon"). No pack
 ## Architecture quirks
 
 - Plain `<script>` tags, **not** ES modules — the game also runs from `file://`. Everything is an IIFE attaching to a `window.RL` global namespace; there is no import/export anywhere. Do not convert to modules without also fixing `test/*.js`.
-- Load order is fixed in `index.html`: `rng → storage → events → i18n → sound → music → data → model → achievements/core → achievements/* → world → game/core → game/items → game/world → game/combat → game/turns → game/economy → save → ui → main`. Any new `js/` file must be added there in dependency order. The data-object model lives in `js/model.js` (classes); the rules core is split across `js/game/*.js` (shared primitives on `RL.G`, see `ARCHITECTURE.md`).
+- Load order is fixed in `index.html`: `rng → storage → events → i18n → sound → music → data → characters/core → characters/* → model → achievements/core → achievements/* → quests/core → quests/* → world → game/core → game/items → game/world → game/combat → game/turns → game/economy → save → ui → main`. Any new `js/` file must be added there in dependency order. The data-object model lives in `js/model.js` (classes); the rules core is split across `js/game/*.js` (shared primitives on `RL.G`, see `ARCHITECTURE.md`). `test/loader.js` derives the harness load order from `index.html`, so new files need no test edits.
 - DOM-free core: `rng, i18n, sound, music, data, world, game, save` run headless under node (tests `require()` them after shimming `global.window`/`global.localStorage`). Keep these files DOM-free. `ui.js` and `main.js` are the only DOM/browser layer.
 - `js/game/*.js` rules are DOM-free and turn-based via `RL.Game.act(state, action)` — drive the game through actions in tests, not through UI functions.
 
@@ -27,5 +27,5 @@ Run both after logic changes. The smoke suite enforces invariants that easy edit
 ## Other gotchas
 
 - `RL.CFG.VIEW_W` must stay **odd** (viewport centering math in `data.js`).
-- Tuning constants, biomes, classes, monsters, and shop stock all live in `js/data.js` — adjust there, not scattered in logic files.
+- Tuning constants, biomes, monsters, and shop stock live in `js/data.js`; playable characters live in `js/characters/*.js` (one file each) and quests in `js/quests/*.js` (one file each) — adjust there, not scattered in logic files.
 - `openspec/` is initialized (spec-driven schema) but has no specs or changes yet; use the OpenSpec workflow for non-trivial feature work if the user asks.

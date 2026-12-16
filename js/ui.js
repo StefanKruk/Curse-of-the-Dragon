@@ -487,13 +487,13 @@
           if (state.quests[qtd].qid === qActS[qts].qid) qdefS = state.quests[qtd];
         }
         if (!qdefS) continue;
-        var qprog = RL.Game.questProgress(state, qdefS, qActS[qts]);
-        var qrdy = RL.Game.questComplete(state, qdefS, qActS[qts]);
+        var qprog = RL.Quests.progress(state, qdefS, qActS[qts]);
+        var qrdy = RL.Quests.complete(state, qdefS, qActS[qts]);
         // counter first: the panel clips long lines, and the progress count
         // is the part you never want to lose
         C.push({
           t: (qrdy ? "! " : "- ") + "[" + qprog + "/" + qdefS.n + "] " +
-            RL.Game.questText(state, qdefS),
+            RL.Quests.text(state, qdefS),
           c: qrdy ? "c-points" : "c-text",
         });
       }
@@ -1077,9 +1077,9 @@
           }
           if (!jqdef) continue;
           J.push({
-            t: "  - " + RL.Game.questText(state, jqdef) + "  [" +
-              RL.Game.questProgress(state, jqdef, jAct[jq]) + "/" + jqdef.n + "]",
-            c: RL.Game.questComplete(state, jqdef, jAct[jq]) ? "c-points" : "c-text",
+            t: "  - " + RL.Quests.text(state, jqdef) + "  [" +
+              RL.Quests.progress(state, jqdef, jAct[jq]) + "/" + jqdef.n + "]",
+            c: RL.Quests.complete(state, jqdef, jAct[jq]) ? "c-points" : "c-text",
           });
         }
         J.push({ t: t("journal.questsdone", { n: jDone.length }), c: "c-dim" });

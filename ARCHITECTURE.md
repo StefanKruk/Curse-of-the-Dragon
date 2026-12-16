@@ -8,8 +8,9 @@ anything you shouldn't.
 - **No build step, no dependencies.** Plain `<script>` tags, IIFE modules on a
   `window.RL` namespace. The game must keep working from `file://`.
 - **Fixed load order** in `index.html`:
-  `rng → storage → events → i18n → sound → music → data → model →
-  achievements/core → achievements/* → world →
+  `rng → storage → events → i18n → sound → music → data →
+  characters/core → characters/* → model →
+  achievements/core → achievements/* → quests/core → quests/* → world →
   game/core → game/items → game/world → game/combat → game/turns →
   game/economy → save → ui → main`.
   A new `js/` file must be inserted there in dependency order. The rules core
@@ -63,6 +64,12 @@ mid-run and loaded states.
   `main.js` (`OVERLAY_KEYS[name]`). One place each.
 - **New item kind:** add a factory in `js/game/items.js`, document its shape
   in the `js/model.js` typedefs, translate names in `js/i18n.js`.
+- **New character:** add `js/characters/<key>.js` registering its definition
+  (`RL.Characters.register`) plus its `<script>` tag; title-screen class-list
+  order follows script order.
+- **New quest:** add `js/quests/<id>.js` registering `{ id, type, … }` plus its
+  `<script>` tag; note the dealt quest per town is `list[seeded int]`, so
+  adding or reordering quests changes what old seeds deal.
 - **New language key:** add to all five tables + the smoke coverage list.
 - **Persisted state change:** bump nothing if additive — add the field with a
   default in `save.js`'s migrate/read path; bump `SAVE_VERSION` only when old
@@ -74,5 +81,6 @@ mid-run and loaded states.
 - `test/smoke.js` — full suite: world invariants, i18n coverage, schema
   validation, save migration, achievement engine, storage adapter, event bus,
   randomized bot games (12 runs, zero-crash + invariant assertions).
-- Both harnesses `require()` the modules in load order; new files must be
-  added to both lists.
+- Both harnesses bootstrap through `test/loader.js`, which shims the browser
+  globals and `require()`s every script tag in `index.html` order (skipping
+  the DOM layer); a new rule-core file only needs its `<script>` tag.

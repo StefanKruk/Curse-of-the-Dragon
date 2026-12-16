@@ -307,86 +307,7 @@
   };
 
 
-  // ---------------------------------------------------------------- quests
-  /* One quest per town, assigned deterministically on a dedicated RNG stream
-     so existing world/entity streams never shift. Progress lives on the
-     player; turn-in consumes materials and pays the reward once. */
-  function assignQuests(state) {
-    var qrng = RL.makeRng(state.seed + "::quests");
-    var pool = RL.QUEST_POOL;
-    var towns = state.map.towns;
-    for (var t = 0; t < towns.length; t++) {
-      var giver = null;
-      for (var i = 0; i < state.npcs.length; i++) {
-        if (state.npcs[i].kind === "villager" && state.npcs[i].town === t) { giver = state.npcs[i]; break; }
-      }
-      if (!giver) continue;
-      var def = pool[qrng.int(pool.length)];
-      state.quests.push({
-        qid: "q" + t, type: def.type, mat: def.mat, mob: def.mob, ring: def.ring,
-        n: def.n, gold: def.gold, key: !!def.key, giverId: giver.id,
-      });
-    }
-  }
-
-  function questText(state, q) {
-    if (q.type === "fetch") {
-      return RL.t("quest.fetch", { n: q.n, mat: RL.t(RL.MATERIALS[q.mat].nameKey) });
-    }
-    return RL.t("quest.kill", { n: q.n, mob: RL.t(RL.MONSTERS[q.mob].name), ring: q.ring });
-  }
-  function questProgress(state, q, active) {
-    if (q.type === "fetch") return Math.min(Game.countMat(state, q.mat), q.n);
-    return Math.min(active.progress, q.n);
-  }
-  function questComplete(state, q, active) {
-    return questProgress(state, q, active) >= q.n;
-  }
-  Game.questText = questText;
-  Game.questProgress = questProgress;
-  Game.questComplete = questComplete;
-  Game.assignQuests = assignQuests; // save.js regenerates the pool on load
-
-
-  function handleQuestTalk(state, q) {
-    var p = state.player;
-    var active = null, done = false, i;
-    for (i = 0; i < p.quests.length; i++) if (p.quests[i].qid === q.qid) active = p.quests[i];
-    for (i = 0; i < p.questsDone.length; i++) if (p.questsDone[i] === q.qid) done = true;
-    if (done) { Game.log(state, RL.t("quest.done"), "dim"); return; }
-    if (!active) {
-      p.quests.push({ qid: q.qid, progress: 0 });
-      Game.log(state, RL.t("quest.offer", { text: questText(state, q) }), "npc");
-      return;
-    }
-    if (!questComplete(state, q, active)) {
-      Game.log(state, RL.t("quest.progress", {
-        text: questText(state, q), have: questProgress(state, q, active), need: q.n,
-      }), "dim");
-      return;
-    }
-    // turn in: consume fetch materials, pay gold/key, mark done once
-    if (q.type === "fetch") {
-      var need = q.n;
-      for (var mi = p.inv.length - 1; mi >= 0 && need > 0; mi--) {
-        var it = p.inv[mi];
-        if (it.kind === "material" && it.mat === q.mat) {
-          var take = Math.min(need, it.count || 1);
-          it.count = (it.count || 1) - take;
-          need -= take;
-          if (it.count <= 0) p.inv.splice(mi, 1);
-        }
-      }
-    }
-    p.gold += q.gold;
-    if (q.key) p.inv.push({ kind: "key", nameKey: "item.key" });
-    for (var ai = 0; ai < p.quests.length; ai++) {
-      if (p.quests[ai].qid === q.qid) { p.quests.splice(ai, 1); break; }
-    }
-    p.questsDone.push(q.qid);
-    sfx("gold");
-    Game.log(state, RL.t("quest.reward", { gold: q.gold }), "loot");
-  }
+  // Quests live in js/quests/*.js; talkTo just dispatches to RL.Quests.talk.
 
   // ---------------------------------------------------------------- talk / shops
   function talkTo(state, npc) {
@@ -395,7 +316,7 @@
       for (var qi = 0; qi < state.quests.length; qi++) {
         if (state.quests[qi].giverId === npc.id) { quest = state.quests[qi]; break; }
       }
-      if (quest) { handleQuestTalk(state, quest); return; }
+      if (quest) { RL.Quests.talk(state, quest); return; }
       Game.log(state, RL.t("log.villager", { name: RL.t(npc.name),
           line: RL.t("vil." + state.rng.int(RL.VILLAGER_LINES.length)) }), "npc");
       return;

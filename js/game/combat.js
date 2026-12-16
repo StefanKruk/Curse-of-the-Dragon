@@ -101,8 +101,9 @@
     // kill-quest progress on matching kills at/above the quest ring
     for (var qi2 = 0; qi2 < state.quests.length; qi2++) {
       var q2 = state.quests[qi2];
-      if (q2.type !== "kill" || q2.mob !== mob.type) continue;
-      if (Game.ringAt(state, mob.x, mob.y) < q2.ring) continue;
+      var d2 = RL.Quests.def(q2);
+      if (d2.type !== "kill" || d2.mob !== mob.type) continue;
+      if (Game.ringAt(state, mob.x, mob.y) < d2.ring) continue;
       for (var pi = 0; pi < state.player.quests.length; pi++) {
         if (state.player.quests[pi].qid === q2.qid) state.player.quests[pi].progress++;
       }

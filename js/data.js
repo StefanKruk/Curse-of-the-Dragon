@@ -58,52 +58,7 @@
   RL.TOWN_NAMES = ["Willowbrook", "Emberhold", "Frostgate", "Stonecross",
                    "Ashford", "Mire's End", "Ravenshollow", "Goldmere"];
 
-  // ---------------- Classes ----------------
-  RL.CLASSES = {
-    warrior: {
-      key: "warrior", name: "cls.warrior", ch: "@", color: "c-player",
-      str: 15, dex: 10, int: 8, vit: 14, hpBonus: 8, dodgeBonus: 0,
-      weapon: { name: "Short Sword", dmg: [2, 5] },
-      armor: { name: "Leather Armor", def: 2 },
-      spells: [],
-      abilities: ["slam", "secondwind"],
-      desc: "cls.warrior.desc",
-    },
-    rogue: {
-      key: "rogue", name: "cls.rogue", ch: "@", color: "c-player",
-      str: 10, dex: 15, int: 10, vit: 10, hpBonus: 2, dodgeBonus: 0.10,
-      weapon: { name: "Dagger", dmg: [1, 4] },
-      armor: { name: "Padded Vest", def: 1 },
-      spells: [],
-      abilities: ["backstab", "vanish"],
-      desc: "cls.rogue.desc",
-    },
-    mage: {
-      key: "mage", name: "cls.mage", ch: "@", color: "c-player",
-      str: 8, dex: 10, int: 15, vit: 9, hpBonus: -4, dodgeBonus: 0,
-      weapon: { name: "Quarterstaff", dmg: [1, 3] },
-      armor: { name: "Robe", def: 1 },
-      spells: ["firebolt", "heal"],
-      desc: "cls.mage.desc",
-    },
-    cleric: {
-      key: "cleric", name: "cls.cleric", ch: "@", color: "c-player",
-      str: 12, dex: 9, int: 13, vit: 12, hpBonus: 4, dodgeBonus: 0,
-      weapon: { name: "Mace", dmg: [2, 6] },
-      armor: { name: "Chain Mail", def: 3 },
-      spells: ["smite", "heal"],
-      desc: "cls.cleric.desc",
-    },
-    necromancer: {
-      key: "necromancer", name: "cls.necromancer", ch: "@", color: "c-player",
-      str: 11, dex: 10, int: 14, vit: 11, hpBonus: 2, dodgeBonus: 0,
-      weapon: { name: "Bone Wand", dmg: [1, 4] },
-      armor: { name: "Robe", def: 1 },
-      spells: [],
-      abilities: ["drain", "boneshield"],
-      desc: "cls.necromancer.desc",
-    },
-  };
+  // Character definitions live in js/characters/*.js (one file per character).
 
   // ---------------- Cooldown abilities (Warrior & Rogue, no mana) ----------------
   RL.ABILITIES = {
@@ -121,17 +76,7 @@
                   desc: "Raise a bone shield: +2 defense for five turns." },
   };
 
-  // ---------------- NPC quest pool (templated) ----------------
-  // fetch: bring N of a material; kill: slay N of a mob at/above a ring.
-  // `key` adds a dungeon key to the reward.
-  RL.QUEST_POOL = [
-    { type: "fetch", mat: "ore",  n: 4, gold: 60 },
-    { type: "fetch", mat: "dust", n: 4, gold: 60 },
-    { type: "kill",  mob: "goblin",   ring: 0, n: 3, gold: 50 },
-    { type: "kill",  mob: "orc",      ring: 1, n: 3, gold: 70 },
-    { type: "kill",  mob: "skeleton", ring: 2, n: 3, gold: 90, key: true },
-    { type: "fetch", mat: "ore",  n: 6, gold: 90, key: true },
-  ];
+  // Quest definitions live in js/quests/*.js (one file per quest).
 
   // ---------------- Alchemy (inn brewing) ----------------
   // Recipes consume materials only (no gold) and yield one potion.

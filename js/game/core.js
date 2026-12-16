@@ -64,7 +64,7 @@
       st.map.biome[oIdx] = 14;
       st.map.pass[oIdx] = 1;
     }
-    Game.assignQuests(st);
+    RL.Quests.assign(st);
     World.computeFov(st.map, st.player.x, st.player.y);
     return st;
   }
@@ -73,7 +73,7 @@
   Game.newGame = function (seedStr, clsKey) {
     var state = new GameState(seedStr, clsKey);
     Game.populateWorld(state);
-    Game.assignQuests(state);
+    RL.Quests.assign(state);
     // always start at the city gate, not the middle of the square
     var gate = Game.findGate(state, state.map.towns[0]);
     if (gate) {

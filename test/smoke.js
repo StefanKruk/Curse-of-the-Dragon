@@ -2,39 +2,8 @@
    Run: node test/smoke.js */
 "use strict";
 
-// Browser-ish globals the modules expect.
-global.window = global;
-global.localStorage = {
-  _m: {},
-  get length() { return Object.keys(this._m).length; },
-  key(i) { const ks = Object.keys(this._m); return i < ks.length ? ks[i] : null; },
-  getItem(k) { return Object.prototype.hasOwnProperty.call(this._m, k) ? this._m[k] : null; },
-  setItem(k, v) { this._m[k] = String(v); },
-  removeItem(k) { delete this._m[k]; },
-};
-
-require("../js/rng.js");
-require("../js/storage.js");
-require("../js/events.js");
-require("../js/i18n.js");
-require("../js/sound.js");
-require("../js/music.js");
-require("../js/data.js");
-require("../js/model.js");
-require("../js/achievements/core.js");
-require("../js/achievements/firstkill.js");
-require("../js/achievements/unique.js");
-require("../js/achievements/ring5.js");
-require("../js/achievements/survive.js");
-require("../js/achievements/win.js");
-require("../js/world.js");
-require("../js/game/core.js");
-require("../js/game/items.js");
-require("../js/game/world.js");
-require("../js/game/combat.js");
-require("../js/game/turns.js");
-require("../js/game/economy.js");
-require("../js/save.js");
+// Browser globals + every script in index.html order (see test/loader.js).
+require("./loader.js");
 
 const RL = global.RL;
 const World = RL.World;
@@ -1088,15 +1057,16 @@ section("Quests, alchemy, necromancer, puzzles, achievements");
   // offer on bump, then turn in a fetch quest
   const st = RL.Game.newGame("quest-life", "warrior");
   const q = st.quests[0];
+  const d = RL.Quests.def(q); // behavior + shape live on the quest module
   const giver = st.npcs.find(n => n.id === q.giverId);
   st.player.x = giver.x; st.player.y = giver.y + 1;
   RL.Game.act(st, { type: "move", dx: 0, dy: -1 }); // bump giver -> offer/accept
   check("bump giver accepts quest", st.player.quests.length === 1);
-  if (q.type === "fetch") {
-    for (let i = 0; i < q.n; i++) st.player.inv.push({ kind: "material", mat: q.mat, nameKey: "mat." + q.mat, count: 1 });
+  if (d.type === "fetch") {
+    for (let i = 0; i < d.n; i++) st.player.inv.push({ kind: "material", mat: d.mat, nameKey: "mat." + d.mat, count: 1 });
     const goldB = st.player.gold;
     RL.Game.act(st, { type: "move", dx: 0, dy: -1 }); // turn in
-    check("fetch turn-in consumes mats", RL.Game.countMat(st, q.mat) === 0);
+    check("fetch turn-in consumes mats", RL.Game.countMat(st, d.mat) === 0);
     check("fetch turn-in pays gold", st.player.gold === goldB + q.gold);
     check("quest moved to done", st.player.questsDone.indexOf(q.qid) !== -1 && st.player.quests.length === 0);
     RL.Game.act(st, { type: "move", dx: 0, dy: -1 });

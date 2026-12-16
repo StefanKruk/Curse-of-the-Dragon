@@ -1,26 +1,7 @@
 /* quick-check.js - fast targeted check of recent game.js changes */
 "use strict";
-global.window = global;
-global.localStorage = { getItem() { return null; }, setItem() {}, removeItem() {} };
-require("../js/rng.js");
-require("../js/storage.js");
-require("../js/events.js");
-require("../js/i18n.js");
-require("../js/data.js");
-require("../js/model.js");
-require("../js/achievements/core.js");
-require("../js/achievements/firstkill.js");
-require("../js/achievements/unique.js");
-require("../js/achievements/ring5.js");
-require("../js/achievements/survive.js");
-require("../js/achievements/win.js");
-require("../js/world.js");
-require("../js/game/core.js");
-require("../js/game/items.js");
-require("../js/game/world.js");
-require("../js/game/combat.js");
-require("../js/game/turns.js");
-require("../js/game/economy.js");
+// Browser globals + every script in index.html order (see test/loader.js).
+require("./loader.js");
 const RL = global.RL;
 
 let fails = 0;

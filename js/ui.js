@@ -505,7 +505,8 @@
       }
       for (var i = 0; i < inv.length; i++) {
         var it = inv[i];
-        var label = (i + 1) + ". " + itemName(it) + slotTag(it);
+        var label = (i + 1) + ". " + itemName(it) +
+          ((it.count || 1) > 1 ? " ×" + it.count : "") + slotTag(it);
         var extra = "";
         if (it.kind === "weapon") {
           extra = " (" + it.dmg[0] + "-" + it.dmg[1] + " " + t("shop.dmg") + (it.plus ? " +" + it.plus : "") + ")";
@@ -638,7 +639,8 @@
         if (inv2.length === 0) S.push({ t: t("shop.nosell"), c: "c-dim" });
         for (var v2 = 0; v2 < inv2.length; v2++) {
           S.push({
-            t: " " + (v2 + 1) + ". " + itemName(inv2[v2]) + slotTag(inv2[v2]) +
+            t: " " + (v2 + 1) + ". " + itemName(inv2[v2]) +
+              ((inv2[v2].count || 1) > 1 ? " ×" + inv2[v2].count : "") + slotTag(inv2[v2]) +
               "   ~" + RL.Game.sellPrice(inv2[v2]) + "g",
             c: "c-heal",
           });

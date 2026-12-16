@@ -448,6 +448,42 @@
   };
   Game.sellPrice = function (item) { return Math.max(1, Math.floor(Game.itemValue(item) * 0.45)); };
 
+  // ---------------------------------------------------------------- stacking
+  /* Consumables stack into counted entries; gear never does (every piece
+     differs). Keyed by nameKey; anything without one stays a lone entry. */
+  var STACKABLE = { material: 1, potion: 1, scroll: 1 };
+
+  function stackKey(it) {
+    if (!STACKABLE[it.kind] || !it.nameKey) return null;
+    return it.nameKey;
+  }
+  Game.stackKey = stackKey;
+
+  /* Add an item to the pack: merge into an existing stack when possible. */
+  Game.addToInv = function (state, it) {
+    var p = state.player;
+    var key = stackKey(it);
+    if (key) {
+      for (var i = 0; i < p.inv.length; i++) {
+        var ex = p.inv[i];
+        if (ex.kind === it.kind && ex.nameKey === key) {
+          ex.count = (ex.count || 1) + (it.count || 1);
+          return ex;
+        }
+      }
+    }
+    p.inv.push(it);
+    return it;
+  };
+
+  /* Use up one unit of the stack at invIndex (or remove the lone entry). */
+  function consumeOne(state, invIndex) {
+    var it = state.player.inv[invIndex];
+    if (!it) return;
+    if ((it.count || 1) > 1) it.count--;
+    else state.player.inv.splice(invIndex, 1);
+  }
+
   // ---------------------------------------------------------------- trading
   Game.buyItem = function (state, shop, stockIdx) {
     var it = shop.stock[stockIdx];
@@ -462,7 +498,7 @@
     var copy = {};
     for (var k in it) copy[k] = it[k];
     delete copy.price;
-    state.player.inv.push(copy);
+    Game.addToInv(state, copy);
     sfx("buy");
     Game.log(state, RL.t("log.bought", { name: itemName(it), p: it.price }), "loot");
     return true;
@@ -473,9 +509,15 @@
     if (!it) return false;
     var price = Game.sellPrice(it);
     state.player.gold += price;
-    state.player.inv.splice(invIdx, 1);
+    // selling takes one unit; the rest of the stack stays put
+    if ((it.count || 1) > 1) {
+      it.count--;
+    } else {
+      state.player.inv.splice(invIdx, 1);
+    }
     var copy = {};
     for (var k in it) copy[k] = it[k];
+    delete copy.count;
     copy.price = Game.itemValue(it);
     shop.stock.push(copy);
     sfx("sell");
@@ -503,9 +545,9 @@
     var count = 1 + (state.rng.chance(0.25) ? 1 : 0);
     n.ready = false;
     n.respawnAt = state.turn + CFG.NODE_RESPAWN;
-    for (var i = 0; i < count; i++) {
-      state.player.inv.push({ kind: "material", mat: mat, nameKey: RL.MATERIALS[mat].nameKey });
-    }
+    Game.addToInv(state, {
+      kind: "material", mat: mat, nameKey: RL.MATERIALS[mat].nameKey, count: count,
+    });
     sfx("gather");
     Game.log(state, RL.t("log.gather", { n: count, name: RL.t(RL.MATERIALS[mat].nameKey) }), "loot");
   }
@@ -514,7 +556,8 @@
   Game.countMat = function (state, mat) {
     var c = 0;
     for (var i = 0; i < state.player.inv.length; i++) {
-      if (state.player.inv[i].kind === "material" && state.player.inv[i].mat === mat) c++;
+      var it = state.player.inv[i];
+      if (it.kind === "material" && it.mat === mat) c += it.count || 1;
     }
     return c;
   };
@@ -580,12 +623,15 @@
       Game.log(state, RL.t("log.upgradepoor", { g: cost.gold }), "dim");
       return false;
     }
+    // take materials from stacks first, removing emptied entries
     var need = cost.mats;
-    for (var i = p.inv.length - 1; i >= 0 && need > 0; i--) {
-      if (p.inv[i].kind === "material" && p.inv[i].mat === cost.mat) {
-        p.inv.splice(i, 1);
-        need--;
-      }
+    for (var i = 0; i < p.inv.length && need > 0; i++) {
+      var slot = p.inv[i];
+      if (slot.kind !== "material" || slot.mat !== cost.mat) continue;
+      var take = Math.min(need, slot.count || 1);
+      slot.count = (slot.count || 1) - take;
+      need -= take;
+      if (slot.count <= 0) { p.inv.splice(i, 1); i--; }
     }
     p.gold -= cost.gold;
     it.plus = plus + 1;
@@ -794,7 +840,7 @@
         state._victoryMoment = true;
       } else {
         state.items.splice(i, 1);
-        state.player.inv.push(it);
+        Game.addToInv(state, it);
         sfx("pickup");
         Game.log(state, RL.t("log.pickup", { name: itemName(it) }), "loot");
         tryAutoEquip(state, it);
@@ -857,7 +903,7 @@
         p.hp = Math.min(p.hp, d2.maxHp);
         Game.log(state, RL.t("log.boon", { stat: RL.t("stat." + stat), v: p[stat] }), "lvl");
       }
-      p.inv.splice(invIndex, 1);
+      consumeOne(state, invIndex);
       return true;
     }
 
@@ -893,7 +939,7 @@
           else Game.log(state, RL.t("log.mobburn", { m: Game.monsterName(m), d: dmg }), "hit");
         }
       }
-      p.inv.splice(invIndex, 1);
+      consumeOne(state, invIndex);
       return true;
     }
     return false;

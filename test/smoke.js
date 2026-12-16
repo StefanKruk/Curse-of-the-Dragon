@@ -1512,6 +1512,11 @@ section("Data schema");
   const back = RL.Save.read();
   r = RL.Schema.validateState(back);
   check("loaded state matches the schema", r.ok, r.missing.concat(r.wrong).join(","));
+  // states are objects with behavior, not literal blobs
+  check("states are GameState instances with prototype behavior",
+    st instanceof RL.Game.State && back instanceof RL.Game.State &&
+    typeof st.phase === "function" && typeof st.inTown === "function" &&
+    typeof st.log === "function");
   // and the validator actually catches drift
   const broken = RL.Schema.check({ seed: "x" }, "state");
   check("validator reports missing fields", !broken.ok && broken.missing.length > 0);

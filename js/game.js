@@ -29,62 +29,141 @@
   function sfx(name) { if (RL.Sound) RL.Sound.play(name); }
 
   Game.log = function (state, text, cls) {
+    // the state object owns its log; the wrapper keeps every call site stable
+    if (state.log) { state.log(text, cls); return; }
     state.msgs.push({ t: text, c: cls || "info" });
     if (state.msgs.length > CFG.LOG_MAX) {
       state.msgs.splice(0, state.msgs.length - CFG.LOG_MAX);
     }
   };
 
+  // ---------------------------------------------------------------- game state
+  /* A run is an object, not a literal blob: PlayerState and MapState own
+     their fields, GameState composes them and carries the behavior that
+     reads them (phase, ring, town membership, logging). The Game.* wrappers
+     below delegate to those methods, so existing call sites stay unchanged. */
+
+  function PlayerState(clsKey, x, y) {
+    var cls = RL.CLASSES[clsKey];
+    this.cls = clsKey;
+    this.x = x; this.y = y;
+    this.str = cls.str; this.dex = cls.dex; this.int = cls.int; this.vit = cls.vit;
+    this.level = 1; this.xp = 0; this.points = 0;
+    this.hp = 1; this.mana = 0;
+    this.gold = 30; this.kills = 0;
+    this.weapon = { kind: "weapon", name: cls.weapon.name, dmg: cls.weapon.dmg.slice() };
+    this.armor = { kind: "armor", name: cls.armor.name, def: cls.armor.def };
+    this.head = null; this.hands = null; this.feet = null;
+    this.inv = [];
+    this.quests = []; this.questsDone = [];
+    this.statuses = []; this.cds = {};
+    this.amuletTaken = false; this.victory = false;
+  }
+
+  function MapState(gen) {
+    this.pass = gen.pass;
+    this.biome = gen.biome;
+    this.explored = new Uint8Array(CFG.MAP_W * CFG.MAP_H);
+    this.visible = new Uint8Array(CFG.MAP_W * CFG.MAP_H);
+    this.towns = gen.towns;
+    this.shrine = gen.shrine;
+    this.buildings = gen.buildings;
+  }
+
+  function GameState(seedStr, clsKey, gen) {
+    if (!gen) gen = World.generate(seedStr);
+    this.seed = String(seedStr);
+    this.turn = 0;
+    this.nextId = 1;
+    this.rng = RL.makeRng(seedStr + "::game");
+    var home = gen.towns[0];
+    this.player = new PlayerState(clsKey, home.x, home.y);
+    this.map = new MapState(gen);
+    this.dungeons = gen.dungeons || [];
+    this.puzzles = gen.puzzles || [];
+    this.openedDoors = [];
+    this.monsters = [];
+    this.items = [];
+    this.npcs = [];
+    this.shops = [];
+    this.msgs = [];
+    this.quests = [];
+    this.slainBosses = [];
+    this.over = false;
+    // gather nodes are placed by world gen; give them live state here
+    this.nodes = [];
+    for (var ni = 0; ni < (gen.nodes || []).length; ni++) {
+      var gn = gen.nodes[ni];
+      this.nodes.push({ id: this.nextId++, x: gn.x, y: gn.y, kind: gn.kind, ready: true, respawnAt: 0 });
+    }
+  }
+
+  /* Pure helpers: one source of truth for the turn- and position-derived
+     reads. Both the prototype methods and the Game.* wrappers delegate here,
+     so plain object states (tests, tools) behave identically. */
+  function phaseOf(turn) { return Math.floor(turn / CFG.PHASE_LEN) % 4; }
+  function weatherOf(turn) { return Math.floor(turn / CFG.WEATHER_LEN) % 3; }
+  function ringAtOf(state, x, y) {
+    var t = state.map.towns[0];
+    var d = Math.sqrt((x - t.x) * (x - t.x) + (y - t.y) * (y - t.y));
+    return clamp(Math.floor(d / CFG.RING_SIZE), 0, CFG.RING_MAX);
+  }
+  function inTownOf(state, x, y) {
+    var towns = state.map.towns;
+    for (var i = 0; i < towns.length; i++) {
+      if (cheb(x, y, towns[i].x, towns[i].y) <= CFG.TOWN_SAFE) return towns[i];
+    }
+    return null;
+  }
+
+  /* Behavior that reads the state lives on the state itself. */
+  GameState.prototype.phase = function () { return phaseOf(this.turn); };
+  GameState.prototype.isNight = function () { return phaseOf(this.turn) === 3; };
+  GameState.prototype.weather = function () { return weatherOf(this.turn); };
+  GameState.prototype.ringAt = function (x, y) { return ringAtOf(this, x, y); };
+  GameState.prototype.inTown = function (x, y) { return inTownOf(this, x, y); };
+  GameState.prototype.log = function (text, cls) {
+    this.msgs.push({ t: text, c: cls || "info" });
+    if (this.msgs.length > CFG.LOG_MAX) {
+      this.msgs.splice(0, this.msgs.length - CFG.LOG_MAX);
+    }
+  };
+
+  /* Rebuild a state from a save payload (save.js decodes the fog and runs
+     migratePlayer first). Puzzles and the quest pool regenerate from the
+     seed; opened doors are re-applied to the regenerated terrain. */
+  function hydrateState(data, explored, nodes, nextId, gen) {
+    if (!gen) gen = World.generate(data.seed);
+    var st = new GameState(data.seed, data.player.cls, gen);
+    st.turn = data.turn;
+    st.nextId = nextId;
+    st.rng = RL.sfc32(data.rng.a, data.rng.b, data.rng.c, data.rng.d);
+    st.player = data.player;
+    st.map.explored = explored;
+    st.monsters = data.monsters || [];
+    st.items = data.items || [];
+    st.npcs = data.npcs || [];
+    st.shops = data.shops || [];
+    st.nodes = nodes;
+    st.openedDoors = data.openedDoors || [];
+    st.hunterSpawned = data.hunterSpawned || false;
+    st.lastPhase = data.lastPhase || 0;
+    st.slainBosses = data.slainBosses || [];
+    for (var oi = 0; oi < st.openedDoors.length; oi++) {
+      var od = st.dungeons[st.openedDoors[oi]];
+      if (!od) continue;
+      var oIdx = World.idx(od.doorX, od.doorY);
+      st.map.biome[oIdx] = 14;
+      st.map.pass[oIdx] = 1;
+    }
+    assignQuests(st);
+    World.computeFov(st.map, st.player.x, st.player.y);
+    return st;
+  }
+
   // ---------------------------------------------------------------- new game
   Game.newGame = function (seedStr, clsKey) {
-    var cls = RL.CLASSES[clsKey];
-    var gen = World.generate(seedStr);
-    var state = {
-      seed: String(seedStr),
-      turn: 0,
-      nextId: 1,
-      slainBosses: [],
-      quests: [],
-      rng: RL.makeRng(seedStr + "::game"),
-      player: {
-        cls: clsKey, x: gen.towns[0].x, y: gen.towns[0].y,
-        str: cls.str, dex: cls.dex, int: cls.int, vit: cls.vit,
-        level: 1, xp: 0, points: 0,
-        hp: 1, mana: 0,
-        gold: 30, kills: 0,
-        weapon: { kind: "weapon", name: cls.weapon.name, dmg: cls.weapon.dmg.slice() },
-        armor: { kind: "armor", name: cls.armor.name, def: cls.armor.def },
-        head: null, hands: null, feet: null,
-        inv: [],
-        quests: [],
-        questsDone: [],
-        amuletTaken: false, victory: false,
-      },
-      map: {
-        pass: gen.pass,
-        biome: gen.biome,
-        explored: new Uint8Array(CFG.MAP_W * CFG.MAP_H),
-        visible: new Uint8Array(CFG.MAP_W * CFG.MAP_H),
-        towns: gen.towns,
-        shrine: gen.shrine,
-        buildings: gen.buildings,
-      },
-      dungeons: gen.dungeons || [],
-      puzzles: gen.puzzles || [],
-      openedDoors: [],
-      monsters: [],
-      items: [],
-      npcs: [],
-      shops: [],
-      nodes: [],
-      msgs: [],
-      over: false,
-    };
-    // gather nodes are placed by world gen; give them live state here
-    for (var ni0 = 0; ni0 < (gen.nodes || []).length; ni0++) {
-      var gn = gen.nodes[ni0];
-      state.nodes.push({ id: state.nextId++, x: gn.x, y: gn.y, kind: gn.kind, ready: true, respawnAt: 0 });
-    }
+    var state = new GameState(seedStr, clsKey);
     populateWorld(state);
     assignQuests(state);
     // always start at the city gate, not the middle of the square
@@ -97,8 +176,8 @@
     var d = Game.derived(state);
     state.player.hp = d.maxHp;
     state.player.mana = d.maxMana;
-    Game.log(state, RL.t("log.welcome", { cls: RL.t(cls.name), seed: state.seed }), "lvl");
-    Game.log(state, RL.t("log.townstand", { town: gen.towns[0].name }), "info");
+    Game.log(state, RL.t("log.welcome", { cls: RL.t(RL.CLASSES[clsKey].name), seed: state.seed }), "lvl");
+    Game.log(state, RL.t("log.townstand", { town: state.map.towns[0].name }), "info");
     Game.log(state, RL.t("log.amuletgoal"), "info");
     return state;
   };
@@ -128,23 +207,13 @@
   /* Turn-derived day/night phase and weather: pure functions of the turn
      counter, never stored in state or the save.
      phase: 0 dawn, 1 day, 2 dusk, 3 night. weather: 0 clear, 1 rain, 2 snow. */
-  Game.phase = function (state) { return Math.floor(state.turn / CFG.PHASE_LEN) % 4; };
-  Game.isNight = function (state) { return Game.phase(state) === 3; };
-  Game.weather = function (state) { return Math.floor(state.turn / CFG.WEATHER_LEN) % 3; };
-
-  Game.ringAt = function (state, x, y) {
-    var t = state.map.towns[0];
-    var d = Math.sqrt((x - t.x) * (x - t.x) + (y - t.y) * (y - t.y));
-    return clamp(Math.floor(d / CFG.RING_SIZE), 0, CFG.RING_MAX);
-  };
-
-  Game.inTown = function (state, x, y) {
-    var towns = state.map.towns;
-    for (var i = 0; i < towns.length; i++) {
-      if (cheb(x, y, towns[i].x, towns[i].y) <= CFG.TOWN_SAFE) return towns[i];
-    }
-    return null;
-  };
+  /* Thin wrappers over the same helpers, keeping the historical
+     Game.fn(state, ...) call sites working for any object shape. */
+  Game.phase = function (state) { return phaseOf(state.turn); };
+  Game.isNight = function (state) { return phaseOf(state.turn) === 3; };
+  Game.weather = function (state) { return weatherOf(state.turn); };
+  Game.ringAt = function (state, x, y) { return ringAtOf(state, x, y); };
+  Game.inTown = function (state, x, y) { return inTownOf(state, x, y); };
 
   Game.regionName = function (state) {
     var p = state.player;
@@ -1740,6 +1809,9 @@
   Game.questProgress = questProgress;
   Game.questComplete = questComplete;
   Game.assignQuests = assignQuests; // save.js regenerates the pool on load
+  Game.State = GameState;           // exposed for tests and introspection
+  Game.PlayerState = PlayerState;
+  Game.stateFromSave = hydrateState; // save.js rebuilds states through this
 
   function handleQuestTalk(state, q) {
     var p = state.player;

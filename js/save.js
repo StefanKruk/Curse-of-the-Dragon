@@ -161,48 +161,9 @@
         nextId = Math.max(nextId, nextId + nodes.length);
       }
 
-      var state = {
-        seed: data.seed,
-        turn: data.turn,
-        nextId: nextId,
-        rng: RL.sfc32(data.rng.a, data.rng.b, data.rng.c, data.rng.d),
-        player: data.player,
-        map: {
-          pass: gen.pass,
-          biome: gen.biome,
-          explored: explored,
-          visible: new Uint8Array(CFG.MAP_W * CFG.MAP_H),
-          towns: gen.towns,
-          shrine: gen.shrine,
-          buildings: gen.buildings,
-        },
-        dungeons: gen.dungeons || [],
-        puzzles: gen.puzzles || [],
-        quests: [],
-        openedDoors: data.openedDoors || [],
-        hunterSpawned: data.hunterSpawned || false,
-        lastPhase: data.lastPhase || 0,
-        slainBosses: data.slainBosses || [],
-        monsters: data.monsters || [],
-        items: data.items || [],
-        npcs: data.npcs || [],
-        shops: data.shops || [],
-        nodes: nodes,
-        msgs: [],
-        over: false,
-      };
-      // regenerate the quest pool deterministically from the seed: the save
-      // carries per-player progress, not the world's offer list
-      RL.Game.assignQuests(state);
-      // re-open the doors that were unlocked in the previous run
-      for (var oi = 0; oi < state.openedDoors.length; oi++) {
-        var od = state.dungeons[state.openedDoors[oi]];
-        if (!od) continue;
-        var oIdx = World.idx(od.doorX, od.doorY);
-        state.map.biome[oIdx] = 14;
-        state.map.pass[oIdx] = 1;
-      }
-      World.computeFov(state.map, state.player.x, state.player.y);
+      // the state object rebuilds itself: terrain from the seed, entities and
+      // fog from the payload, quests and puzzles regenerated deterministically
+      var state = RL.Game.stateFromSave(data, explored, nodes, nextId, gen);
       RL.Game.log(state, "Game resumed. Seed: " + state.seed + " (" + (data.region || "the wilds") + ")", "info");
       return state;
     } catch (e) {

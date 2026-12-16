@@ -24,7 +24,7 @@
     "title.continue": "[C]  Continue: {cls} Lv{lv}, {region}, turn {turn} (seed: {seed})",
     "title.nosave": "[C]  No saved run found",
     "title.badsave": "[C]  Saved run is from an incompatible version",
-    "title.foot": "up/down or 1-4: class · enter: begin · C: continue · R: reroll seed · L: language · M: sound",
+    "title.foot": "up/down or 1-4: class · enter: begin · C: continue · R: reroll seed · L: language · M: sound · X: music",
 
     "top.seed": "seed", "top.ring": "ring", "top.turn": "turn",
 
@@ -222,7 +222,7 @@
     "title.continue": "[C]  Continua: {cls} Lv{lv}, {region}, turno {turn} (seme: {seed})",
     "title.nosave": "[C]  Nessuna partita salvata",
     "title.badsave": "[C]  Il salvataggio è di una versione non compatibile",
-    "title.foot": "su/giù o 1-4: classe · invio: inizia · C: continua · R: nuovo seme · L: lingua · M: suono",
+    "title.foot": "su/giù o 1-4: classe · invio: inizia · C: continua · R: nuovo seme · L: lingua · M: suono · X: musica",
 
     "top.seed": "seme", "top.ring": "anello", "top.turn": "turno",
 
@@ -420,7 +420,7 @@
     "title.continue": "[C]  Continuer : {cls} Lv{lv}, {region}, tour {turn} (graine : {seed})",
     "title.nosave": "[C]  Aucune partie sauvegardée",
     "title.badsave": "[C]  La sauvegarde vient d'une version incompatible",
-    "title.foot": "haut/bas ou 1-4 : classe · entrée : commencer · C : continuer · R : nouvelle graine · L : langue · M : son",
+    "title.foot": "haut/bas ou 1-4 : classe · entrée : commencer · C : continuer · R : nouvelle graine · L : langue · M : son · X : musique",
 
     "top.seed": "graine", "top.ring": "anneau", "top.turn": "tour",
 
@@ -618,7 +618,7 @@
     "title.continue": "[C]  Fortsetzen: {cls} Lv{lv}, {region}, Zug {turn} (Seed: {seed})",
     "title.nosave": "[C]  Kein gespeicherter Lauf gefunden",
     "title.badsave": "[C]  Der Stand ist von einer inkompatiblen Version",
-    "title.foot": "hoch/runter oder 1-4: Klasse · Enter: beginnen · C: weiter · R: neuer Seed · L: Sprache · M: Ton",
+    "title.foot": "hoch/runter oder 1-4: Klasse · Enter: beginnen · C: weiter · R: neuer Seed · L: Sprache · M: Ton · X: Musik",
 
     "top.seed": "Seed", "top.ring": "Ring", "top.turn": "Zug",
 
@@ -816,7 +816,7 @@
     "title.continue": "[C]  Doorgaan: {cls} Lv{lv}, {region}, beurt {turn} (zaad: {seed})",
     "title.nosave": "[C]  Geen opgeslagen run gevonden",
     "title.badsave": "[C]  Opgeslagen run is van een incompatibele versie",
-    "title.foot": "omhoog/omlaag of 1-4: klas · enter: beginnen · C: doorgaan · R: nieuw zaad · L: taal · M: geluid",
+    "title.foot": "omhoog/omlaag of 1-4: klas · enter: beginnen · C: doorgaan · R: nieuw zaad · L: taal · M: geluid · X: muziek",
 
     "top.seed": "zaad", "top.ring": "ring", "top.turn": "beurt",
 
@@ -1046,6 +1046,9 @@
       "log.noslam": "Nothing adjacent to strike.",
       "log.notready": "{name} is not ready yet ({t} turns).",
       "lead.slam": "with a Mighty Slam", "lead.backstab": "with a Backstab",
+      "log.mustion": "Music on.", "log.musicoff": "Music off.",
+      "bar.musicoff": "[x] music: off",
+      "help.cmusic": "[x] music on/off",
     },
     it: {
       "npc.villager": "abitante", "npc.inn": "locandiera",
@@ -1092,6 +1095,9 @@
       "log.noslam": "Niente adiacente da colpire.",
       "log.notready": "{name} non è pronto ({t} turni).",
       "lead.slam": "con un Pugno Possente", "lead.backstab": "con una Pugnalata",
+      "log.mustion": "Musica attiva.", "log.musicoff": "Musica disattivata.",
+      "bar.musicoff": "[x] musica: off",
+      "help.cmusic": "[x] musica on/off",
     },
     fr: {
       "npc.villager": "habitant", "npc.inn": "aubergiste",
@@ -1138,6 +1144,9 @@
       "log.noslam": "Rien d'adjacent à frapper.",
       "log.notready": "{name} n'est pas prêt ({t} tours).",
       "lead.slam": "avec une Frappe Puissante", "lead.backstab": "avec une Poignardée",
+      "log.mustion": "Musique activée.", "log.musicoff": "Musique coupée.",
+      "bar.musicoff": "[x] musique : coupée",
+      "help.cmusic": "[x] musique activée/coupée",
     },
     de: {
       "npc.villager": "Dorfbewohner", "npc.inn": "Schenkin",
@@ -1184,6 +1193,9 @@
       "log.noslam": "Nichts Benachbartes zum Schlagen.",
       "log.notready": "{name} ist noch nicht bereit ({t} Züge).",
       "lead.slam": "mit einem Kraftschlag", "lead.backstab": "mit einem Hinterhalt",
+      "log.mustion": "Musik an.", "log.musicoff": "Musik aus.",
+      "bar.musicoff": "[x] Musik: aus",
+      "help.cmusic": "[x] Musik an/aus",
     },
     nl: {
       "npc.villager": "dorpeling", "npc.inn": "herbergier",
@@ -1230,6 +1242,9 @@
       "log.noslam": "Niets naast je om te slaan.",
       "log.notready": "{name} is nog niet gereed ({t} beurten).",
       "lead.slam": "met een Krachtige Slag", "lead.backstab": "met een Rugstoot",
+      "log.mustion": "Muziek aan.", "log.musicoff": "Muziek uit.",
+      "bar.musicoff": "[x] muziek: uit",
+      "help.cmusic": "[x] muziek aan/uit",
     },
   };
   for (var LX in EXTRA) {

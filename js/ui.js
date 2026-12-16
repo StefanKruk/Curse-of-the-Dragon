@@ -460,6 +460,9 @@
     if (RL.Sound && RL.Sound.muted()) {
       lines.push(span(esc(pad(trunc(t("bar.muted"), totalW), totalW)), "c-dim"));
     }
+    if (RL.Music && !RL.Music.enabled()) {
+      lines.push(span(esc(pad(trunc(t("bar.musicoff"), totalW), totalW)), "c-dim"));
+    }
     el.helpbar.innerHTML = lines.join("\n");
   };
 
@@ -692,6 +695,7 @@
         { t: t("help.c6"), c: "c-text" },
         { t: t("help.cgear"), c: "c-text" },
         { t: t("help.csound"), c: "c-text" },
+        { t: t("help.cmusic"), c: "c-text" },
         { t: "", c: "c-text" },
         { t: t("help.world"), c: "c-title2" },
         { t: t("help.w1"), c: "c-text" },

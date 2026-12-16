@@ -166,6 +166,7 @@
     RL.UI.showScreen("game");
     RL.UI.hideOverlay();
     RL.UI.renderAll(state);
+    RL.Music.setScene(RL.Game.inTown(state, state.player.x, state.player.y) ? "town" : "wild");
   }
 
   function toTitle() {
@@ -173,6 +174,7 @@
     RL.gameState = null;
     RL.UI.hideOverlay();
     RL.UI.showScreen("title");
+    RL.Music.setScene("title");
     refreshTitle();
   }
 
@@ -204,6 +206,8 @@
   }
 
   function afterAction() {
+    // music follows the player between town and wilds
+    RL.Music.setScene(RL.Game.inTown(state, state.player.x, state.player.y) ? "town" : "wild");
     if (state.over) {
       RL.Save.clear(); // permadeath: the save is gone
       RL.UI.renderAll(state);
@@ -294,6 +298,11 @@
         if (!nowMuted) RL.Sound.play("gold"); // audible confirmation when switching on
         return;
       }
+      if (key === "x" || key === "X") {
+        var musicOn = RL.Music.toggle();
+        if (musicOn) RL.Sound.play("gold");
+        return;
+      }
       return;
     }
 
@@ -324,6 +333,13 @@
       e.preventDefault();
       var muted = RL.Sound.toggle();
       RL.Game.log(state, t(muted ? "log.soundoff" : "log.soundon"), "dim");
+      RL.UI.renderAll(state);
+      return;
+    }
+    if (lk === "x" || key === "X") {
+      e.preventDefault();
+      var musicOn = RL.Music.toggle();
+      RL.Game.log(state, t(musicOn ? "log.mustion" : "log.musicoff"), "dim");
       RL.UI.renderAll(state);
       return;
     }
@@ -494,6 +510,7 @@
     RL.UI.layout();
     RL.UI.showScreen("title");
     refreshTitle();
+    RL.Music.setScene("title");
   }
 
   if (document.readyState === "loading") {

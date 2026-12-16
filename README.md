@@ -67,6 +67,9 @@ and switchable on the title screen.
   gathering, upgrades, level-ups, death, victory) is synthesized live with the
   WebAudio API: zero audio files, zero dependencies. `M` toggles sound and the
   choice is remembered.
+- **Background music** — three procedurally sequenced loops that follow the
+  action: a slow mystical pad on the title screen, a warm arpeggio in towns,
+  a tense minor cadence in the wilds. `X` toggles music, also remembered.
 - **Scales to your screen** — the viewport is measured from the character grid
   and the window, so a 1920×1080 browser gets a ~131×31 tile map instead of a
   small fixed card.
@@ -98,7 +101,8 @@ so it also runs straight from the filesystem.
 | `g` | Equipment menu — all gear slots, types & totals (`1-5` equip best spare) |
 | `t` | Training — spend stat points |
 | `S` / `L` | Save / load |
-| `M` | Sound on/off |
+| `M` | Sound effects on/off |
+| `X` | Music on/off |
 | `?` | Help |
 | `L` (title) | Cycle language |
 
@@ -142,6 +146,7 @@ style.css       terminal theme, biome & NPC colors
 js/rng.js       seeded PRNG (xmur3 + sfc32), serializable state
 js/i18n.js      translations (en/it/fr/de/nl) + EN fallback
 js/sound.js     WebAudio synth effects (no audio files), mute persistence
+js/music.js     procedural background music sequencer (title/town/wild)
 js/data.js      tuning constants, biomes, classes, monsters, shops
 js/world.js     noise-based open-world generation + FOV / LOS + city walls
 js/game.js      rules: turns, combat, XP, rings, trading (DOM-free)

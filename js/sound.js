@@ -23,6 +23,9 @@
   var Sound = (RL.Sound = {});
   Sound.muted = function () { return muted; };
 
+  /* Shared AudioContext for sound.js and music.js (null without WebAudio). */
+  Sound.context = function () { return ensureCtx(); };
+
   function ensureCtx() {
     if (ctx) return ctx;
     var AC = window.AudioContext || window.webkitAudioContext;

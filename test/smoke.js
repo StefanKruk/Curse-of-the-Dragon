@@ -14,6 +14,7 @@ global.localStorage = {
 require("../js/rng.js");
 require("../js/i18n.js");
 require("../js/sound.js");
+require("../js/music.js");
 require("../js/data.js");
 require("../js/world.js");
 require("../js/game.js");
@@ -100,6 +101,30 @@ section("Sound");
   const nowMuted = RL.Sound.toggle();
   check("mute toggle flips state", nowMuted === !wasMuted);
   RL.Sound.toggle(); // restore
+}
+
+// ---------------------------------------------------------------- music
+section("Music");
+{
+  check("music module loads alongside sound", !!RL.Music);
+  const scenes = RL.Music.scenes();
+  check("three scenes defined: title, town, wild",
+    scenes.indexOf("title") !== -1 && scenes.indexOf("town") !== -1 && scenes.indexOf("wild") !== -1,
+    scenes.join(","));
+  // headless (no WebAudio): every entry point must be a safe no-op
+  let threw = false;
+  try {
+    RL.Music.setScene("title");
+    RL.Music.setScene("town");
+    RL.Music.setScene("wild");
+    RL.Music.setScene("bogus-scene"); // unknown scenes ignored
+    RL.Music.setScene("town");
+  } catch (e) { threw = true; }
+  check("music degrades gracefully without WebAudio", !threw);
+  const wasOn = RL.Music.enabled();
+  const nowOn = RL.Music.toggle();
+  check("music toggle flips state", nowOn === !wasOn);
+  RL.Music.toggle(); // restore
 }
 
 // ---------------------------------------------------------------- new game
@@ -740,6 +765,7 @@ section("i18n coverage for gear & materials");
     "cls.skills", "cls.cool", "bar.skills", "st.ready",
     "log.slam", "log.backstab", "log.secondwind", "log.vanish", "log.vanishnone",
     "log.noslam", "log.notready", "lead.slam", "lead.backstab",
+    "log.mustion", "log.musicoff", "bar.musicoff", "help.cmusic",
   ];
   const saved = RL.lang;
   const missing = [];

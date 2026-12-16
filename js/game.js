@@ -1948,6 +1948,45 @@
     return true;
   }
 
+  // ---------------------------------------------------------------- night activity
+  /* When night falls a small pack of night creatures appears near (but never
+     inside) a town and hunts; at dawn they dissolve. Flagged so dawn cleans
+     them up and the save can persist the phase transition. */
+  function spawnNightMonster(state) {
+    var p = state.player;
+    var tier = clamp(Game.ringAt(state, p.x, p.y), 0, CFG.RING_MAX);
+    var pool = eligibleTypes(tier);
+    for (var tries = 0; tries < 200; tries++) {
+      var x = p.x + state.rng.range(-20, 20);
+      var y = p.y + state.rng.range(-20, 20);
+      if (!World.inBounds(x, y)) continue;
+      if (!World.passAt(state.map, x, y)) continue;
+      if (Game.inTown(state, x, y)) continue;
+      if (occupied(state, x, y)) continue;
+      var m = makeMonster(state, state.rng, pool[state.rng.int(pool.length)], x, y, tier,
+        state.rng.chance(0.15));
+      m.nightSpawn = true;
+      m.aggro = true; // they hunt after dark
+      return m;
+    }
+    return null;
+  }
+
+  function updateNightSpawns(state) {
+    var phase = Game.phase(state);
+    var prev = state.lastPhase == null ? phase : state.lastPhase;
+    state.lastPhase = phase;
+    if (phase === 3 && prev !== 3) {
+      for (var i = 0; i < 3; i++) spawnNightMonster(state);
+      Game.log(state, RL.t("log.nightfall"), "dim");
+    } else if (phase === 0 && prev === 3) {
+      if (state.monsters.some(function (m) { return m.nightSpawn; })) {
+        state.monsters = state.monsters.filter(function (m) { return !m.nightSpawn; });
+        Game.log(state, RL.t("log.dawndissolve"), "dim");
+      }
+    }
+  }
+
   function endTurn(state) {
     var p = state.player;
     state.turn++;
@@ -1961,6 +2000,8 @@
     // milestone achievements
     if (Game.ringAt(state, p.x, p.y) >= 5) achv("ring5");
     if (state.turn >= CFG.SURVIVE_TURNS) achv("survive");
+    // night activity: creatures spawn at nightfall, dissolve at dawn
+    updateNightSpawns(state);
     var d = Game.derived(state);
     var hpEvery = p.vit >= 15 ? 10 : 16;
     if (state.turn % hpEvery === 0 && p.hp < d.maxHp) p.hp++;

@@ -1158,6 +1158,38 @@ section("Quests, alchemy, necromancer, puzzles, achievements");
   check("permadeath leaves achievements intact", localStorage.getItem("curse-of-dragon-achv") !== null);
 }
 
+// ---------------------------------------------------------------- night activity
+section("Night activity");
+{
+  const st = RL.Game.newGame("night-test", "warrior");
+  // stand in the wilds (a town would reset the creatures' aggro)
+  for (let i = 0; i < 4000; i++) {
+    const wx = 5 + (i * 37) % (RL.CFG.MAP_W - 10);
+    const wy = 5 + (i * 53) % (RL.CFG.MAP_H - 10);
+    if (RL.World.passAt(st.map, wx, wy) && !RL.Game.inTown(st, wx, wy)) {
+      st.player.x = wx; st.player.y = wy; break;
+    }
+  }
+  // move to the turn before nightfall (phase 2 dusk -> 3 night at turn 360)
+  st.turn = 359;
+  st.lastPhase = 2;
+  const before = st.monsters.length;
+  RL.Game.act(st, { type: "wait" }); // turn 360 -> night transition
+  check("nightfall spawns night creatures",
+    st.monsters.some(m => m.nightSpawn) && st.monsters.length > before);
+  check("night creatures hunt (aggro)",
+    st.monsters.filter(m => m.nightSpawn).every(m => m.aggro));
+  // night creatures never spawn inside a town
+  check("no night creature in a town",
+    st.monsters.filter(m => m.nightSpawn).every(m => !RL.Game.inTown(st, m.x, m.y)));
+  // dawn dissolves them
+  st.turn = 479;
+  st.lastPhase = 3;
+  RL.Game.act(st, { type: "wait" }); // turn 480 -> dawn
+  check("dawn dissolves night creatures",
+    !st.monsters.some(m => m.nightSpawn));
+}
+
 // ---------------------------------------------------------------- stock variety & speed
 section("Stock variety & attack speed");
 {
@@ -1456,6 +1488,7 @@ section("i18n coverage for gear & materials");
     "log.plate", "log.trap", "journal.quests", "journal.questsdone",
     "achv.line", "achv.titleline", "item.speed", "log.flurry",
     "phase.label", "phase.dawn", "phase.day", "phase.dusk", "phase.night",
+    "log.nightfall", "log.dawndissolve",
   ];
   const saved = RL.lang;
   const missing = [];

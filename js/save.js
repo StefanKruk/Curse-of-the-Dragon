@@ -131,6 +131,7 @@
       nodes: state.nodes || [],
       openedDoors: state.openedDoors || [],
       hunterSpawned: state.hunterSpawned || false,
+      lastPhase: state.lastPhase || 0,
       slainBosses: state.slainBosses || [],
       exploredB64: b64FromBytes(state.map.explored),
     });
@@ -187,6 +188,7 @@
         dungeons: gen.dungeons || [],
         openedDoors: data.openedDoors || [],
         hunterSpawned: data.hunterSpawned || false,
+        lastPhase: data.lastPhase || 0,
         slainBosses: data.slainBosses || [],
         monsters: data.monsters || [],
         items: data.items || [],

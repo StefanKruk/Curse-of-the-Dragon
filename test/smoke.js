@@ -1352,7 +1352,7 @@ section("Amulet / victory");
   const st = RL.Game.newGame("amulet-test", "warrior");
   const am = st.items.find(i => i.kind === "amulet");
   check("amulet exists", !!am);
-  st.monsters = st.monsters.filter(m => m.type !== "guardian");
+
   // the seal requires three dragon sigils before the amulet can be taken
   st.player.inv.push({ kind: "sigil", nameKey: "item.sigil.bonelord" });
   st.player.inv.push({ kind: "sigil", nameKey: "item.sigil.voidmaw" });
@@ -1387,7 +1387,7 @@ section("Dungeon arc");
       }
     }
     // the shrine must be clear of the victory package now
-    if (st.monsters.some(mm => mm.type === "guardian")) okAll = false;
+
   }
   check("arc bosses guard dungeons", okAll);
   check("boss dungeons are distinct", distinct);
@@ -1608,7 +1608,7 @@ section("i18n coverage for gear & materials");
     "shop.upgrade", "shop.upgradehint", "shop.smithhint",
     "help.mat", "help.m1", "help.m2", "help.m3",
     "gear.title", "st.empty", "gear.stats", "gear.mats", "gear.hint", "gear.close",
-    "help.cgear", "help.csound", "log.soundon", "log.soundoff", "bar.muted",
+    "help.cgear", "help.csound", "log.soundon", "log.soundoff",
     "ability.slam", "ability.secondwind", "ability.backstab", "ability.vanish",
     "cls.skills", "cls.cool", "bar.skills", "st.ready",
     "log.slam", "log.backstab", "log.secondwind", "log.vanish", "log.vanishnone",

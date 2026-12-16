@@ -115,7 +115,7 @@
     "mob.zombie": "zombie", "mob.serpent": "giant serpent", "mob.ghoul": "ghoul", "mob.ogre": "ogre",
     "mob.necromancer": "necromancer", "mob.troll": "troll", "mob.drake": "crypt drake",
     "mob.vampire": "vampire", "mob.bonelord": "Bonelord", "mob.voidmaw": "Voidmaw",
-    "mob.guardian": "Tomb Guardian", "elite.word": "elite",
+    "elite.word": "elite",
 
     "shop.merchant": "MERCHANT", "shop.smith": "BLACKSMITH", "shop.wizard": "WIZARD",
     "shop.inn": "THE INN",
@@ -370,7 +370,7 @@
     "mob.zombie": "zombie", "mob.serpent": "serpente gigante", "mob.ghoul": "ghul", "mob.ogre": "ogre",
     "mob.necromancer": "necromante", "mob.troll": "troll", "mob.drake": "drago della cripta",
     "mob.vampire": "vampiro", "mob.bonelord": "Signore delle Ossa", "mob.voidmaw": "Mausoleo del Vuoto",
-    "mob.guardian": "Guardiano della Tomba", "elite.word": "elite",
+    "elite.word": "elite",
 
     "shop.merchant": "MERCANTE", "shop.smith": "FABBRO", "shop.wizard": "MAGO",
     "shop.inn": "LA LOCANDA",
@@ -625,7 +625,7 @@
     "mob.zombie": "zombie", "mob.serpent": "serpent géant", "mob.ghoul": "goule", "mob.ogre": "ogre",
     "mob.necromancer": "nécromant", "mob.troll": "troll", "mob.drake": "drake de la crypte",
     "mob.vampire": "vampire", "mob.bonelord": "Seigneur des Os", "mob.voidmaw": "Gueule du Vide",
-    "mob.guardian": "Gardien de la Tombe", "elite.word": "élite",
+    "elite.word": "élite",
 
     "shop.merchant": "MARCHAND", "shop.smith": "FORGEON", "shop.wizard": "MAGICIEN",
     "shop.inn": "L'AUBERGE",
@@ -880,7 +880,7 @@
     "mob.zombie": "Zombie", "mob.serpent": "Riesenschlange", "mob.ghoul": "Ghul", "mob.ogre": "Oger",
     "mob.necromancer": "Nekromant", "mob.troll": "Troll", "mob.drake": "Kryptendrake",
     "mob.vampire": "Vampir", "mob.bonelord": "Knochenherrscher", "mob.voidmaw": "Leerenmaul",
-    "mob.guardian": "Grabwächter", "elite.word": "Elite",
+    "elite.word": "Elite",
 
     "shop.merchant": "HÄNDLER", "shop.smith": "SCHMIED", "shop.wizard": "MAGIER",
     "shop.inn": "DIE SCHANKE",
@@ -1135,7 +1135,7 @@
     "mob.zombie": "zombie", "mob.serpent": "reuzenslang", "mob.ghoul": "ghoel", "mob.ogre": "ogre",
     "mob.necromancer": "nekromant", "mob.troll": "trol", "mob.drake": "grafdraak",
     "mob.vampire": "vampier", "mob.bonelord": "Botheerser", "mob.voidmaw": "Leegmaag",
-    "mob.guardian": "Grafwacht", "elite.word": "elite",
+    "elite.word": "elite",
 
     "shop.merchant": "KOOPMAN", "shop.smith": "SMID", "shop.wizard": "TOVENAAR",
     "shop.inn": "HERBERG",
@@ -1320,7 +1320,7 @@
       "log.soundon": "Sound on.",
       "log.soundoff": "Sound off.",
       "log.achv": "Achievement unlocked: {name}.",
-      "bar.muted": "[m] sound: off",
+
       "ability.slam": "Mighty Slam", "ability.secondwind": "Second Wind",
       "ability.backstab": "Backstab", "ability.vanish": "Vanish",
       "cls.skills": "Skills", "cls.cool": "CD {n}",
@@ -1396,7 +1396,7 @@
       "log.soundon": "Suono attivo.",
       "log.soundoff": "Suono disattivato.",
       "log.achv": "Obiettivo sbloccato: {name}.",
-      "bar.muted": "[m] suono: off",
+
       "ability.slam": "Pugno Possente", "ability.secondwind": "Secondo Respiro",
       "ability.backstab": "Pugnalata", "ability.vanish": "Svanire",
       "cls.skills": "Abilità", "cls.cool": "CD {n}",
@@ -1472,7 +1472,7 @@
       "log.soundon": "Son activé.",
       "log.soundoff": "Son coupé.",
       "log.achv": "Haut fait débloqué : {name}.",
-      "bar.muted": "[m] son : coupé",
+
       "ability.slam": "Frappe Puissante", "ability.secondwind": "Souffle",
       "ability.backstab": "Poignardée", "ability.vanish": "Disparition",
       "cls.skills": "Capacités", "cls.cool": "RC {n}",
@@ -1548,7 +1548,7 @@
       "log.soundon": "Ton an.",
       "log.soundoff": "Ton aus.",
       "log.achv": "Erfolg freigeschaltet: {name}.",
-      "bar.muted": "[m] Ton: aus",
+
       "ability.slam": "Kraftschlag", "ability.secondwind": "Zweiter Atem",
       "ability.backstab": "Hinterhalt", "ability.vanish": "Verschwinden",
       "cls.skills": "Fähigkeiten", "cls.cool": "AB {n}",
@@ -1624,7 +1624,7 @@
       "log.soundon": "Geluid aan.",
       "log.soundoff": "Geluid uit.",
       "log.achv": "Prestatie ontgrendeld: {name}.",
-      "bar.muted": "[m] geluid: uit",
+
       "ability.slam": "Krachtige Slag", "ability.secondwind": "Tweede Lucht",
       "ability.backstab": "Rugstoot", "ability.vanish": "Verdwijnen",
       "cls.skills": "Vaardigheden", "cls.cool": "CD {n}",

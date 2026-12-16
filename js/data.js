@@ -118,7 +118,7 @@
     // named bosses
     bonelord:    { ch: "X", name: "mob.bonelord",       hp: 70, dmg: [8, 13], xp: 90, evd: 12, hue: "boss", minTier: 99, boss: true },
     voidmaw:     { ch: "K", name: "mob.voidmaw",        hp: 90, dmg: [9, 15], xp: 130, evd: 14, hue: "boss", minTier: 99, boss: true },
-    guardian:    { ch: "&", name: "mob.guardian",  hp: 80, dmg: [9, 15], xp: 110, evd: 12, hue: "boss", minTier: 99, boss: true },
+
     // the curse's namesake: farthest-ring boss, drops a dragon sigil
     dragon:      { ch: "D", name: "mob.dragon",        hp: 120, dmg: [10, 16], xp: 220, evd: 14, hue: "boss", minTier: 99, boss: true },
     // the roaming hunter: spawned manually on ring-3 crossing, never random

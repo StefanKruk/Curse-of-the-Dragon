@@ -211,7 +211,6 @@
     PlayerState: PlayerState,
     MapState: MapState,
     GameState: GameState,
-    clamp: clamp, cheb: cheb, DIRS8: DIRS8, sfx: sfx,
     phaseOf: phaseOf, weatherOf: weatherOf,
     ringAtOf: ringAtOf, inTownOf: inTownOf,
   };

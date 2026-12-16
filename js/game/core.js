@@ -19,7 +19,6 @@
   var GameState = M.GameState, PlayerState = M.PlayerState;
 
   Game.STATS = ["str", "dex", "int", "vit"];
-  Game.STAT_NAMES = { str: "Strength", dex: "Dexterity", int: "Intelligence", vit: "Vitality" };
   Game.STAT_DESC = {
     str: "melee damage",
     dex: "hit, crit, dodge",
@@ -46,7 +45,8 @@
     st.turn = data.turn;
     st.nextId = nextId;
     st.rng = RL.sfc32(data.rng.a, data.rng.b, data.rng.c, data.rng.d);
-    st.player = data.player;
+    // loaded players get the class prototype back; saved fields survive the assign
+    st.player = Object.assign(Object.create(RL.Model.PlayerState.prototype), data.player);
     st.map.explored = explored;
     st.monsters = data.monsters || [];
     st.items = data.items || [];
@@ -125,7 +125,7 @@
         }
         if (near) continue;
       }
-      // the shrine precinct belongs to the guardian and the amulet
+      // the shrine precinct stays clear of spawns
       if (state.map.shrine && cheb(x, y, state.map.shrine.x, state.map.shrine.y) <= 6) continue;
       if (occupied(state, x, y)) continue;
       return { x: x, y: y };
@@ -220,7 +220,6 @@
   G.buildingAt = buildingAt; G.randomWildTile = randomWildTile;
   G.scaleMonster = scaleMonster; G.makeMonster = makeMonster;
   G.eligibleTypes = eligibleTypes; G.dropItem = dropItem;
-  Game.scaleMonster = scaleMonster;
   Game.State = GameState;           // exposed for tests and introspection
   Game.PlayerState = PlayerState;
   Game.stateFromSave = hydrateState; // save.js rebuilds states through this

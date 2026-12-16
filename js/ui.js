@@ -90,6 +90,15 @@
   }
   function itemName(it) { return RL.Game.itemName(it); }
 
+  /* "[Head]"-style type tag for wearables, so every listing says what the
+     piece is. Empty string for non-wearables. */
+  function slotTag(it) {
+    var k = it.kind === "gear" ? "slot." + it.slot
+      : it.kind === "weapon" ? "slot.weapon"
+      : it.kind === "armor" ? "slot.chest" : null;
+    return k ? " [" + t(k) + "]" : "";
+  }
+
   function linesToHtml(lines) {
     var out = [];
     for (var i = 0; i < lines.length; i++) {
@@ -321,15 +330,21 @@
         : t("st.noarmor")),
       c: "c-equip",
     });
-    // worn slot gear (head/hands/feet), only while worn
+    // every slot gear row is always visible; empty slots show dimmed
     var SLOT_ICON = { head: "^", hands: "U", feet: "L" };
     for (var sgi = 0; sgi < RL.GEAR_SLOTS.length; sgi++) {
       var sg = p[RL.GEAR_SLOTS[sgi]];
-      if (!sg) continue;
-      C.push({
-        t: SLOT_ICON[RL.GEAR_SLOTS[sgi]] + " " + sg.name + " (" + sg.def + (sg.plus ? " +" + sg.plus : "") + ")",
-        c: "c-equip",
-      });
+      if (sg) {
+        C.push({
+          t: SLOT_ICON[RL.GEAR_SLOTS[sgi]] + " " + sg.name + " (" + sg.def + (sg.plus ? " +" + sg.plus : "") + ")",
+          c: "c-equip",
+        });
+      } else {
+        C.push({
+          t: SLOT_ICON[RL.GEAR_SLOTS[sgi]] + " -- " + t("st.empty"),
+          c: "c-dim",
+        });
+      }
     }
     C.push({ t: t("st.gold", { g: p.gold, n: p.inv.length }), c: "c-gold" });
     // gather materials carried in the pack
@@ -454,7 +469,7 @@
       }
       for (var i = 0; i < inv.length; i++) {
         var it = inv[i];
-        var label = (i + 1) + ". " + itemName(it);
+        var label = (i + 1) + ". " + itemName(it) + slotTag(it);
         var extra = "";
         if (it.kind === "weapon") {
           extra = " (" + it.dmg[0] + "-" + it.dmg[1] + " " + t("shop.dmg") + (it.plus ? " +" + it.plus : "") + ")";
@@ -495,6 +510,53 @@
       lines = boxLines(t("train.title"), T, CW, "c-border");
     }
 
+    else if (o.name === "gear") {
+      var pg = state.player;
+      var G = [];
+      var slotDefs = [
+        { slot: "weapon", icon: ")", label: "slot.weapon" },
+        { slot: "armor", icon: "[", label: "slot.chest" },
+        { slot: "head", icon: "^", label: "slot.head" },
+        { slot: "hands", icon: "U", label: "slot.hands" },
+        { slot: "feet", icon: "L", label: "slot.feet" },
+      ];
+      for (var gi = 0; gi < slotDefs.length; gi++) {
+        var sd = slotDefs[gi];
+        var worn = pg[sd.slot];
+        var numSeg = pad((gi + 1) + ". ", 4);
+        var nameSeg = pad(t(sd.label) + ":", 11);
+        if (worn) {
+          var statTxt = worn.kind === "weapon"
+            ? worn.dmg[0] + "-" + worn.dmg[1] + " " + t("shop.dmg") + (worn.plus ? " +" + worn.plus : "")
+            : worn.def + " " + t("shop.def") + (worn.plus ? " +" + worn.plus : "");
+          G.push({ segs: [
+            [numSeg, "c-dim"], [nameSeg, "c-dim"],
+            [sd.icon + " " + worn.name + " (" + statTxt + ")", "c-equip"],
+          ] });
+        } else {
+          G.push({ segs: [
+            [numSeg, "c-dim"], [nameSeg, "c-dim"],
+            [sd.icon + "  " + t("st.empty"), "c-dim"],
+          ] });
+        }
+      }
+      G.push({ t: "", c: "c-text" });
+      var dg = RL.Game.derived(state);
+      G.push({ t: t("gear.stats", { d: dg.def, a: dg.melee[0], b: dg.melee[1] }), c: "c-stat" });
+      var matParts = [];
+      for (var mgk in RL.MATERIALS) {
+        var mgc = RL.Game.countMat(state, mgk);
+        if (mgc > 0) matParts.push(mgc + "x " + RL.t(RL.MATERIALS[mgk].nameKey));
+      }
+      if (matParts.length) {
+        G.push({ t: t("gear.mats") + ": " + matParts.join(", "), c: "c-stat" });
+      }
+      G.push({ t: "", c: "c-text" });
+      G.push({ t: t("gear.hint"), c: "c-dim" });
+      G.push({ t: t("gear.close"), c: "c-dim" });
+      lines = boxLines(t("gear.title"), G, CW, "c-border");
+    }
+
     else if (o.name === "shop") {
       var shop = o.data.shop;
       var town = state.map.towns[shop.town];
@@ -521,7 +583,7 @@
             ? "(" + eIt.dmg[0] + "-" + eIt.dmg[1] + " " + t("shop.dmg") + ")"
             : "(" + eIt.def + " " + t("shop.def") + ")";
           S.push({
-            t: " " + (u + 1) + ". " + eIt.name + " " + statNow + "  →  " +
+            t: " " + (u + 1) + ". " + eIt.name + " [" + t(ent.label) + "] " + statNow + "  →  " +
               eCost.mats + "× " + RL.t(RL.MATERIALS[eCost.mat].nameKey) + ", " + eCost.gold + "g",
             c: canDo ? "c-gold" : "c-dim",
           });
@@ -548,7 +610,7 @@
           var col2 = wearable ? "c-equip"
             : w.kind === "potion" ? (w.ptype === "heal" ? "c-heal" : w.ptype === "mana" ? "c-mana" : "c-boon")
             : "c-scroll";
-          S.push({ t: " " + (b + 1) + ". " + itemName(w) + stat + cmp + "   " + w.price + "g", c: afford ? col2 : "c-dim" });
+          S.push({ t: " " + (b + 1) + ". " + itemName(w) + slotTag(w) + stat + cmp + "   " + w.price + "g", c: afford ? col2 : "c-dim" });
         }
         S.push({ t: "", c: "c-text" });
         S.push({ t: t("shop.buyhint"), c: "c-dim" });
@@ -597,6 +659,7 @@
         { t: t("help.c4"), c: "c-text" },
         { t: t("help.c5"), c: "c-text" },
         { t: t("help.c6"), c: "c-text" },
+        { t: t("help.cgear"), c: "c-text" },
         { t: "", c: "c-text" },
         { t: t("help.world"), c: "c-title2" },
         { t: t("help.w1"), c: "c-text" },

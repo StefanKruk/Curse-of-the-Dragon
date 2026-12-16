@@ -312,6 +312,7 @@
       return;
     }
     if (lk === "i" || key === "I") { e.preventDefault(); RL.UI.showOverlay("inventory"); return; }
+    if (lk === "g" || key === "G") { e.preventDefault(); RL.UI.showOverlay("gear"); return; }
     if (lk === "t" || key === "T") { e.preventDefault(); RL.UI.showOverlay("train"); return; }
     if (key === "S") { e.preventDefault(); doManualSave(); return; }
     if (key === "L") {
@@ -379,6 +380,16 @@
       if (key === "Escape" || key === "t" || key === "T") { RL.UI.hideOverlay(); return; }
       if (key >= "1" && key <= "4") {
         RL.Game.spendPoint(state, RL.Game.STATS[parseInt(key, 10) - 1]);
+        RL.UI.renderAll(state);
+        return;
+      }
+      return;
+    }
+    if (name === "gear") {
+      if (key === "Escape" || key === "g" || key === "G") { RL.UI.hideOverlay(); return; }
+      if (key >= "1" && key <= "5") {
+        var gearSlots = ["weapon", "armor", "head", "hands", "feet"];
+        RL.Game.equipBestFor(state, gearSlots[parseInt(key, 10) - 1]);
         RL.UI.renderAll(state);
         return;
       }

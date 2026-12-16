@@ -28,7 +28,9 @@ and switchable on the title screen.
   right in the shop list. The inn heals you for gold. Villagers make small
   talk.
 - **Gear slots** — besides weapon and chest armor you can wear head, hands and
-  feet gear; every worn piece adds its defense, and better finds auto-equip.
+  feet gear; every slot is visible in the status panel, the `g` menu lists all
+  slots with their gear types and totals, and every listing tags each piece
+  with its type. Better finds auto-equip.
 - **Gather materials** — ore veins (`%`) in the hills and herb patches (`f`)
   in the woods are harvested by walking onto them. Spent nodes refill after a
   while, so the wilds keep giving.
@@ -81,6 +83,7 @@ so it also runs straight from the filesystem.
 | `.` or `Space` | Wait one turn |
 | `q` / `e` | Cast spell 1 / spell 2 (Mage & Cleric) |
 | `i` | Inventory (number keys use / equip) |
+| `g` | Equipment menu — all gear slots, types & totals (`1-5` equip best spare) |
 | `t` | Training — spend stat points |
 | `S` / `L` | Save / load |
 | `?` | Help |

@@ -273,6 +273,27 @@ section("Gear slots");
     check("worse gear is kept, not auto-equipped",
       st3.player.inv.some(i => i.name === "Poor Boots") && st3.player.feet.name === "Test Boots");
   }
+
+  // gear-menu shortcut: equip the best spare for a slot
+  const st4 = RL.Game.newGame("equipbest-test", "warrior");
+  check("equipBestFor: no spares -> false", RL.Game.equipBestFor(st4, "head") === false);
+  check("equipBestFor: unknown slot -> false", RL.Game.equipBestFor(st4, "ring") === false);
+  st4.player.inv.push({ kind: "gear", slot: "head", name: "Cap", def: 1 });
+  st4.player.inv.push({ kind: "gear", slot: "head", name: "Great Helm", def: 4 });
+  st4.player.inv.push({ kind: "gear", slot: "head", name: "Better Helm", def: 3 });
+  check("equipBestFor: picks the best spare", RL.Game.equipBestFor(st4, "head") === true);
+  check("equipBestFor: best piece worn", st4.player.head.name === "Great Helm" && st4.player.head.def === 4);
+  check("equipBestFor: spares stay in pack",
+    st4.player.inv.some(i => i.name === "Cap") && st4.player.inv.some(i => i.name === "Better Helm"));
+  // equipping again swaps: best spare wins, worn piece returns to the pack
+  st4.player.inv.push({ kind: "gear", slot: "head", name: "Iron Helm", def: 2 });
+  RL.Game.equipBestFor(st4, "head");
+  check("equipBestFor: swap returns old piece",
+    st4.player.head.name === "Better Helm" && st4.player.inv.some(i => i.name === "Great Helm"));
+  // weapon slot works through the same helper
+  st4.player.inv.push({ kind: "weapon", name: "Test Axe", dmg: [3, 7] });
+  RL.Game.equipBestFor(st4, "weapon");
+  check("equipBestFor: weapon slot equips", st4.player.weapon.name === "Test Axe");
 }
 
 // ---------------------------------------------------------------- gathering
@@ -510,6 +531,8 @@ section("i18n coverage for gear & materials");
     "log.gather", "log.upgraded", "log.needmat", "log.upgradepoor", "log.upgrademax",
     "shop.upgrade", "shop.upgradehint", "shop.smithhint",
     "help.mat", "help.m1", "help.m2", "help.m3",
+    "gear.title", "st.empty", "gear.stats", "gear.mats", "gear.hint", "gear.close",
+    "help.cgear",
   ];
   const saved = RL.lang;
   const missing = [];

@@ -86,5 +86,15 @@ check("kill message has no raw placeholders", last.indexOf("{") === -1 && last.i
   check("materials consumed", RL.Game.countMat(st, "ore") === 0);
 }
 
+// gear menu: equip best spare per slot
+{
+  const st = RL.Game.newGame("qc-gear", "warrior");
+  st.player.inv.push({ kind: "gear", slot: "feet", name: "Boots A", def: 1 });
+  st.player.inv.push({ kind: "gear", slot: "feet", name: "Boots B", def: 3 });
+  RL.Game.equipBestFor(st, "feet");
+  check("gear menu equips best spare", st.player.feet && st.player.feet.name === "Boots B");
+  check("worse spare stays", st.player.inv.some(i => i.name === "Boots A"));
+}
+
 console.log(fails === 0 ? "QUICK CHECK PASSED" : "QUICK CHECK FAILED");
 process.exit(fails === 0 ? 0 : 1);

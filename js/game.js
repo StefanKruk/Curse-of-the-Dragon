@@ -784,6 +784,27 @@
     }
   }
 
+  /* Gear-menu shortcut: equip the best spare from the pack for a slot
+     (weapon / armor / head / hands / feet). Returns false if none fits. */
+  Game.equipBestFor = function (state, slot) {
+    if (["weapon", "armor"].concat(RL.GEAR_SLOTS).indexOf(slot) === -1) return false;
+    var p = state.player;
+    var best = -1, bestScore = -1;
+    for (var i = 0; i < p.inv.length; i++) {
+      if (slotOf(p.inv[i]) !== slot) continue;
+      var score = p.inv[i].kind === "weapon" ? p.inv[i].dmg[1] : p.inv[i].def;
+      if (score > bestScore) { bestScore = score; best = i; }
+    }
+    if (best === -1) return false;
+    var it = p.inv[best];
+    var old = p[slot];
+    p[slot] = equipCopy(it);
+    p.inv.splice(best, 1);
+    if (old) p.inv.push(old);
+    Game.log(state, RL.t("log.equip", { name: itemName(it) }), "loot");
+    return true;
+  };
+
   Game.useItem = function (state, invIndex) {
     var p = state.player;
     var it = p.inv[invIndex];

@@ -187,7 +187,7 @@
     "load.seed": "Seed:  {s}",
     "load.keys": "[Y] load      [Esc] cancel",
 
-    "log.welcome": "Welcome to the open world, {cls}. Seed: {seed}",
+    "log.welcome": "Rise, {cls} — the dragon's curse binds these lands. Roam its rings, take its sigils, and wake the Star Amulet. Seed: {seed}",
     "log.townstand": "You stand in {town}. Trade, train, and roam far.",
     "log.amuletgoal": "The Star Amulet sleeps at a shrine in the distant lands.",
     "log.resumed": "Game resumed. Seed: {seed} ({region})",
@@ -433,7 +433,7 @@
     "load.seed": "Seme:  {s}",
     "load.keys": "[Y] carica      [Esc] annulla",
 
-    "log.welcome": "Benvenuto nel mondo aperto, {cls}. Seme: {seed}",
+    "log.welcome": "Sorgi, {cls}: la maledizione del drago lega queste terre. Vaga nei suoi anelli, prendi i suoi sigilli e sveglia l'Amuleto Stellare. Seme: {seed}",
     "log.townstand": "Sei a {town}. Commercia, allenati e vaga lontano.",
     "log.amuletgoal": "L'Amuleto Stellare dorme in un santuario nelle terre remote.",
     "log.resumed": "Partita ripresa. Seme: {seed} ({region})",
@@ -679,7 +679,7 @@
     "load.seed": "Graine :  {s}",
     "load.keys": "[Y] charger      [Échap] annuler",
 
-    "log.welcome": "Bienvenue dans le monde ouvert, {cls}. Graine : {seed}",
+    "log.welcome": "Lève-toi, {cls} : la malédiction du dragon lie ces terres. Parcourez ses anneaux, prenez ses sigils et réveillez l'Amulette étoilée. Graine : {seed}",
     "log.townstand": "Tu es à {town}. Commercer, t'entraîner et vagabonder loin.",
     "log.amuletgoal": "L'Amulette étoilée dort dans un sanctuaire des terres lointaines.",
     "log.resumed": "Partie reprise. Graine : {seed} ({region})",
@@ -925,7 +925,7 @@
     "load.seed": "Seed:  {s}",
     "load.keys": "[Y] laden      [Esc] abbrechen",
 
-    "log.welcome": "Willkommen in der Open World, {cls}. Seed: {seed}",
+    "log.welcome": "Erhebe dich, {cls}: der Drachenfluch bindet diese Landen. Durchquere seine Ringe, nimm seine Siegel und wecke das Stern-Amulett. Seed: {seed}",
     "log.townstand": "Du stehst in {town}. Handle, trainiere und streife weit.",
     "log.amuletgoal": "Das Stern-Amulett schläft in einem Schrein im fernen Land.",
     "log.resumed": "Spiel fortgesetzt. Seed: {seed} ({region})",
@@ -1171,7 +1171,7 @@
     "load.seed": "Zaad:  {s}",
     "load.keys": "[Y] laden      [Esc] annuleren",
 
-    "log.welcome": "Welkom in de open wereld, {cls}. Zaad: {seed}",
+    "log.welcome": "Sta op, {cls}: de drakenvloek bindt deze landen. Doorloop zijn ringen, neem zijn zegels en wek de Sterrenamulet. Zaad: {seed}",
     "log.townstand": "Je staat in {town}. Handel, train en dwaal ver.",
     "log.amuletgoal": "Het Starenamulet slaapt in een schrijn in het verre land.",
     "log.resumed": "Spel hervat. Zaad: {seed} ({region})",

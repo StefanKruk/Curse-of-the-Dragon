@@ -35,8 +35,8 @@ and switchable on the title screen.
   seeds or replay your own.
 - **Trade** — bump an NPC to open their shop: numbers buy, `v` toggles the
   sell view. Weapons and armor show their stats (and what you currently wear)
-  right in the shop list. The inn heals you for gold. Villagers make small
-  talk. Consumables and materials **stack** into counted entries
+  right in the shop list. The inn heals you for gold. Bump a villager for
+  small talk — or for a quest. Consumables and materials **stack** into counted entries
   (`Healing Potion ×3`), so your pack stays tidy; selling takes one unit.
 - **Gear slots** — besides weapon and chest armor you can wear head, hands and
   feet gear; every slot is visible in the status panel, the `g` menu lists all

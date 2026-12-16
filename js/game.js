@@ -1547,13 +1547,14 @@
     if (bestDir) { m.x += bestDir[0]; m.y += bestDir[1]; }
   }
 
-  function wander(state, m, homeTown, homeR, allowTown, trackOcc) {
+  function wander(state, m, homeTown, homeR, allowTown, trackOcc, avoidPlayer) {
     var dir = DIRS8[state.rng.int(8)];
     var nx = m.x + dir[0], ny = m.y + dir[1];
     if (!World.passAt(state.map, nx, ny)) return;
     if (monsterAt(state, nx, ny)) return;
     var occ = npcAt(state, nx, ny);
     if (occ && occ !== m) return;
+    if (avoidPlayer && nx === state.player.x && ny === state.player.y) return;
     if (!allowTown && Game.inTown(state, nx, ny)) return; // sanctuaries stay quiet
     if (homeTown >= 0) {
       var t = state.map.towns[homeTown];
@@ -1563,28 +1564,14 @@
   }
 
   function npcTurns(state) {
-    var p = state.player;
     for (var i = 0; i < state.npcs.length; i++) {
       var n = state.npcs[i];
       if (n.kind !== "villager") continue;
-      // villagers actively step out of the player's way: they never block
-      if (cheb(n.x, n.y, p.x, p.y) <= 1) {
-        var bestD = -1, bestDir = null;
-        var home = state.map.towns[n.town];
-        for (var d = 0; d < DIRS8.length; d++) {
-          var nx = n.x + DIRS8[d][0], ny = n.y + DIRS8[d][1];
-          if (!World.passAt(state.map, nx, ny)) continue;
-          if (monsterAt(state, nx, ny)) continue;
-          if (npcAt(state, nx, ny)) continue;
-          if (cheb(nx, ny, home.x, home.y) > 9) continue;
-          var dd = cheb(nx, ny, p.x, p.y);
-          if (dd > bestD) { bestD = dd; bestDir = DIRS8[d]; }
-        }
-        if (bestDir) { n.x += bestDir[0]; n.y += bestDir[1]; }
-        continue;
-      }
+      // Villagers hold their ground: talking works by bumping, and quests hang
+      // on it, so they must never dodge away. They only decline to wander onto
+      // the tile the player stands on.
       if (!state.rng.chance(0.3)) continue;
-      wander(state, n, n.town, 9, true, false);
+      wander(state, n, n.town, 9, true, false, true);
     }
   }
 

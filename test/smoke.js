@@ -1158,6 +1158,37 @@ section("Quests, alchemy, necromancer, puzzles, achievements");
   check("permadeath leaves achievements intact", localStorage.getItem("curse-of-dragon-achv") !== null);
 }
 
+// ---------------------------------------------------------------- villager talkability
+section("Villager talkability");
+{
+  // Villagers must hold their ground so bump-to-talk (and thus quest offers)
+  // works: chase one from an adjacent tile over a few turns and talk must land.
+  let talkedSeeds = 0;
+  for (let s = 0; s < 6; s++) {
+    const st = RL.Game.newGame("villager-talk-" + s, "warrior");
+    const vil = st.npcs.find(n => n.kind === "villager");
+    if (!vil) continue;
+    // stand on a passable tile next to the villager
+    let placed = false;
+    const dirs = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]];
+    for (const [dx, dy] of dirs) {
+      const x = vil.x + dx, y = vil.y + dy;
+      if (RL.World.passAt(st.map, x, y)) { st.player.x = x; st.player.y = y; placed = true; break; }
+    }
+    if (!placed) continue;
+    const npcMsgs0 = st.msgs.filter(m => m.c === "npc").length;
+    let talked = false;
+    for (let t = 0; t < 6 && !talked; t++) {
+      const dx = Math.sign(vil.x - st.player.x);
+      const dy = Math.sign(vil.y - st.player.y);
+      RL.Game.act(st, { type: "move", dx, dy });
+      talked = st.msgs.filter(m => m.c === "npc").length > npcMsgs0;
+    }
+    if (talked) talkedSeeds++;
+  }
+  check("villagers can be reached and talked to", talkedSeeds >= 5);
+}
+
 // ---------------------------------------------------------------- night activity
 section("Night activity");
 {

@@ -21,6 +21,9 @@
   var DIRS8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
   // ---------------------------------------------------------------- logging
+  /* Sound effects: no-op when sound.js is not loaded (headless tests). */
+  function sfx(name) { if (RL.Sound) RL.Sound.play(name); }
+
   Game.log = function (state, text, cls) {
     state.msgs.push({ t: text, c: cls || "info" });
     if (state.msgs.length > CFG.LOG_MAX) {
@@ -450,6 +453,7 @@
     var it = shop.stock[stockIdx];
     if (!it) return false;
     if (state.player.gold < it.price) {
+      sfx("denied");
       Game.log(state, RL.t("log.cannotafford", { name: itemName(it) }), "dim");
       return false;
     }
@@ -459,6 +463,7 @@
     for (var k in it) copy[k] = it[k];
     delete copy.price;
     state.player.inv.push(copy);
+    sfx("buy");
     Game.log(state, RL.t("log.bought", { name: itemName(it), p: it.price }), "loot");
     return true;
   };
@@ -473,6 +478,7 @@
     for (var k in it) copy[k] = it[k];
     copy.price = Game.itemValue(it);
     shop.stock.push(copy);
+    sfx("sell");
     Game.log(state, RL.t("log.sold", { name: itemName(it), p: price }), "loot");
     return true;
   };
@@ -500,6 +506,7 @@
     for (var i = 0; i < count; i++) {
       state.player.inv.push({ kind: "material", mat: mat, nameKey: RL.MATERIALS[mat].nameKey });
     }
+    sfx("gather");
     Game.log(state, RL.t("log.gather", { n: count, name: RL.t(RL.MATERIALS[mat].nameKey) }), "loot");
   }
   Game.harvestAt = harvestAt;
@@ -555,18 +562,21 @@
     var p = state.player, it = entry.item;
     var plus = it.plus || 0;
     if (plus >= CFG.UPGRADE_MAX) {
+      sfx("denied");
       Game.log(state, RL.t("log.upgrademax", { name: itemName(it) }), "dim");
       return false;
     }
     var cost = Game.upgradeCost(it);
     var have = Game.countMat(state, cost.mat);
     if (have < cost.mats) {
+      sfx("denied");
       Game.log(state, RL.t("log.needmat", {
         n: cost.mats - have, name: RL.t(RL.MATERIALS[cost.mat].nameKey),
       }), "dim");
       return false;
     }
     if (p.gold < cost.gold) {
+      sfx("denied");
       Game.log(state, RL.t("log.upgradepoor", { g: cost.gold }), "dim");
       return false;
     }
@@ -579,6 +589,7 @@
     }
     p.gold -= cost.gold;
     it.plus = plus + 1;
+    sfx("upgrade");
     Game.log(state, RL.t("log.upgraded", { name: itemName(it), p: it.plus }), "lvl");
     return true;
   };
@@ -587,6 +598,7 @@
     var p = state.player;
     var cost = 10 + p.level * 4 + Game.ringAt(state, p.x, p.y) * 4;
     if (p.gold < cost) {
+      sfx("denied");
       Game.log(state, RL.t("log.innpoor", { c: cost }), "dim");
       return false;
     }
@@ -594,6 +606,7 @@
     var d = Game.derived(state);
     p.hp = d.maxHp;
     p.mana = d.maxMana;
+    sfx("heal");
     Game.log(state, RL.t("log.innrest", { c: cost }), "good");
     return true;
   };
@@ -693,6 +706,7 @@
       var d = Game.derived(state);
       p.hp = Math.min(d.maxHp, p.hp + Math.ceil(d.maxHp * 0.4));
       p.mana = Math.min(d.maxMana, p.mana + 5);
+      sfx("levelup");
       Game.log(state, RL.t("log.levelup", { lv: p.level }), "lvl");
       need = RL.xpNeeded(p.level);
     }
@@ -706,6 +720,7 @@
     var d = Game.derived(state);
     p.hp = Math.min(p.hp, d.maxHp);
     p.mana = Math.min(p.mana, d.maxMana);
+    sfx("heal");
     Game.log(state, RL.t("log.statup", { stat: RL.t("stat." + stat), v: p[stat] }), "good");
     return true;
   };
@@ -767,17 +782,20 @@
         var amt = it.amount;
         if (state.player.cls === "rogue") amt = Math.ceil(amt * 1.5);
         state.player.gold += amt;
+        sfx("gold");
         Game.log(state, RL.t("log.pickgold", { n: amt }), "loot");
         state.items.splice(i, 1);
       } else if (it.kind === "amulet") {
         state.items.splice(i, 1);
         state.player.amuletTaken = true;
         state.player.victory = true;
+        sfx("victory");
         Game.log(state, RL.t("log.amulet"), "lvl");
         state._victoryMoment = true;
       } else {
         state.items.splice(i, 1);
         state.player.inv.push(it);
+        sfx("pickup");
         Game.log(state, RL.t("log.pickup", { name: itemName(it) }), "loot");
         tryAutoEquip(state, it);
       }
@@ -818,11 +836,13 @@
       p[eqSlot] = equipCopy(it);
       removeFromInv(state, it);
       if (old) p.inv.push(old);
+      sfx("equip");
       Game.log(state, RL.t("log.equip", { name: itemName(it) }), "loot");
       return false; // free action
     }
 
     if (it.kind === "potion") {
+      sfx("potion");
       if (it.ptype === "heal") {
         var amt = Math.floor(d.maxHp * 0.35) + 8;
         p.hp = Math.min(d.maxHp, p.hp + amt);
@@ -842,6 +862,7 @@
     }
 
     if (it.kind === "scroll") {
+      sfx("cast");
       if (it.sid === "teleport") {
         var pos = null;
         for (var t = 0; t < 500; t++) {
@@ -883,6 +904,7 @@
     var rng = state.rng;
     var d = Game.derived(state);
     if (!rng.chance(Game.hitChance(state, mob))) {
+      sfx("miss");
       Game.log(state, RL.t("log.miss", { m: Game.monsterName(mob) }), "dim");
       return;
     }
@@ -892,8 +914,10 @@
     mob.hp -= dmg;
     mob.aggro = true;
     if (mob.hp <= 0) {
+      sfx("kill");
       killMonster(state, mob, crit ? "lead.smash" : "lead.slay");
     } else {
+      sfx(crit ? "crit" : "hit");
       Game.log(state, crit ? RL.t("log.critHit", { m: Game.monsterName(mob), d: dmg })
         : RL.t("log.hit", { m: Game.monsterName(mob), d: dmg }), "hit");
     }
@@ -916,6 +940,7 @@
       var maxHp = Game.derived(state).maxHp;
       var healed = Math.min(maxHp - p.hp, amt);
       p.hp += healed;
+      sfx("heal");
       Game.log(state, RL.t("log.heal", { h: healed }), "good");
       return true;
     }
@@ -936,6 +961,7 @@
       var dmg = rng.range(d.melee[0], d.melee[1]) + p.int;
       target.hp -= dmg;
       target.aggro = true;
+      sfx(target.hp <= 0 ? "kill" : "crit");
       if (target.hp <= 0) killMonster(state, target, "lead.holy");
       else Game.log(state, RL.t("log.smite", { m: Game.monsterName(target), d: dmg }), "spell");
       return true;
@@ -959,6 +985,7 @@
       var fdmg = 4 + p.int + rng.range(0, 3);
       best.hp -= fdmg;
       best.aggro = true;
+      sfx(best.hp <= 0 ? "kill" : "cast");
       if (best.hp <= 0) killMonster(state, best, "lead.firebolt");
       else Game.log(state, RL.t("log.firebolt", { m: Game.monsterName(best), d: fdmg }), "spell");
       return true;
@@ -976,10 +1003,12 @@
     }
     var dmg = Math.max(1, rng.range(m.dmg[0], m.dmg[1]) - d.def);
     p.hp -= dmg;
+    sfx("hurt");
     Game.log(state, RL.t("log.mobhit", { m: Game.monsterName(m), d: dmg }), "hurt");
     if (p.hp <= 0) {
       p.hp = 0;
       state.over = true;
+      sfx("death");
       Game.log(state, RL.t("log.died"), "death");
     }
   }
@@ -994,10 +1023,12 @@
     var reduction = Math.floor(d.def / 2);
     var dmg = Math.max(1, rng.range(m.dmg[0], m.dmg[1]) - reduction);
     p.hp -= dmg;
+    sfx("hurt");
     Game.log(state, RL.t("log.mobbolt", { m: Game.monsterName(m), d: dmg }), "hurt");
     if (p.hp <= 0) {
       p.hp = 0;
       state.over = true;
+      sfx("death");
       Game.log(state, RL.t("log.died"), "death");
     }
   }

@@ -24,7 +24,7 @@
     "title.continue": "[C]  Continue: {cls} Lv{lv}, {region}, turn {turn} (seed: {seed})",
     "title.nosave": "[C]  No saved run found",
     "title.badsave": "[C]  Saved run is from an incompatible version",
-    "title.foot": "up/down or 1-4: class · enter: begin · C: continue · R: reroll seed · L: language",
+    "title.foot": "up/down or 1-4: class · enter: begin · C: continue · R: reroll seed · L: language · M: sound",
 
     "top.seed": "seed", "top.ring": "ring", "top.turn": "turn",
 
@@ -222,7 +222,7 @@
     "title.continue": "[C]  Continua: {cls} Lv{lv}, {region}, turno {turn} (seme: {seed})",
     "title.nosave": "[C]  Nessuna partita salvata",
     "title.badsave": "[C]  Il salvataggio è di una versione non compatibile",
-    "title.foot": "su/giù o 1-4: classe · invio: inizia · C: continua · R: nuovo seme · L: lingua",
+    "title.foot": "su/giù o 1-4: classe · invio: inizia · C: continua · R: nuovo seme · L: lingua · M: suono",
 
     "top.seed": "seme", "top.ring": "anello", "top.turn": "turno",
 
@@ -420,7 +420,7 @@
     "title.continue": "[C]  Continuer : {cls} Lv{lv}, {region}, tour {turn} (graine : {seed})",
     "title.nosave": "[C]  Aucune partie sauvegardée",
     "title.badsave": "[C]  La sauvegarde vient d'une version incompatible",
-    "title.foot": "haut/bas ou 1-4 : classe · entrée : commencer · C : continuer · R : nouvelle graine · L : langue",
+    "title.foot": "haut/bas ou 1-4 : classe · entrée : commencer · C : continuer · R : nouvelle graine · L : langue · M : son",
 
     "top.seed": "graine", "top.ring": "anneau", "top.turn": "tour",
 
@@ -618,7 +618,7 @@
     "title.continue": "[C]  Fortsetzen: {cls} Lv{lv}, {region}, Zug {turn} (Seed: {seed})",
     "title.nosave": "[C]  Kein gespeicherter Lauf gefunden",
     "title.badsave": "[C]  Der Stand ist von einer inkompatiblen Version",
-    "title.foot": "hoch/runter oder 1-4: Klasse · Enter: beginnen · C: weiter · R: neuer Seed · L: Sprache",
+    "title.foot": "hoch/runter oder 1-4: Klasse · Enter: beginnen · C: weiter · R: neuer Seed · L: Sprache · M: Ton",
 
     "top.seed": "Seed", "top.ring": "Ring", "top.turn": "Zug",
 
@@ -816,7 +816,7 @@
     "title.continue": "[C]  Doorgaan: {cls} Lv{lv}, {region}, beurt {turn} (zaad: {seed})",
     "title.nosave": "[C]  Geen opgeslagen run gevonden",
     "title.badsave": "[C]  Opgeslagen run is van een incompatibele versie",
-    "title.foot": "omhoog/omlaag of 1-4: klas · enter: beginnen · C: doorgaan · R: nieuw zaad · L: taal",
+    "title.foot": "omhoog/omlaag of 1-4: klas · enter: beginnen · C: doorgaan · R: nieuw zaad · L: taal · M: geluid",
 
     "top.seed": "zaad", "top.ring": "ring", "top.turn": "beurt",
 
@@ -1030,6 +1030,10 @@
       "gear.hint": "[1-5] equip the best spare for that slot",
       "gear.close": "[g] or [Esc] close",
       "help.cgear": "[g] equipment slots, gear types & totals",
+      "help.csound": "[m] sound on/off",
+      "log.soundon": "Sound on.",
+      "log.soundoff": "Sound off.",
+      "bar.muted": "[m] sound: off",
     },
     it: {
       "npc.villager": "abitante", "npc.inn": "locandiera",
@@ -1060,6 +1064,10 @@
       "gear.hint": "[1-5] equipa il miglior ricambio per lo slot",
       "gear.close": "[g] o [Esc] chiudi",
       "help.cgear": "[g] slot equipaggiamento, tipi & totali",
+      "help.csound": "[m] suono on/off",
+      "log.soundon": "Suono attivo.",
+      "log.soundoff": "Suono disattivato.",
+      "bar.muted": "[m] suono: off",
     },
     fr: {
       "npc.villager": "habitant", "npc.inn": "aubergiste",
@@ -1090,6 +1098,10 @@
       "gear.hint": "[1-5] équipez la meilleure pièce de réserve pour ce slot",
       "gear.close": "[g] ou [Échap] fermer",
       "help.cgear": "[g] emplacements d'équipement, types & totaux",
+      "help.csound": "[m] son activé/coupé",
+      "log.soundon": "Son activé.",
+      "log.soundoff": "Son coupé.",
+      "bar.muted": "[m] son : coupé",
     },
     de: {
       "npc.villager": "Dorfbewohner", "npc.inn": "Schenkin",
@@ -1120,6 +1132,10 @@
       "gear.hint": "[1-5] beste Ersatzrüstung für diesen Slot anlegen",
       "gear.close": "[g] oder [Esc] schließen",
       "help.cgear": "[g] Ausrüstungsslots, Rüstungstypen & Summen",
+      "help.csound": "[m] Ton an/aus",
+      "log.soundon": "Ton an.",
+      "log.soundoff": "Ton aus.",
+      "bar.muted": "[m] Ton: aus",
     },
     nl: {
       "npc.villager": "dorpeling", "npc.inn": "herbergier",
@@ -1150,6 +1166,10 @@
       "gear.hint": "[1-5] beste reserve voor die slot uitrusten",
       "gear.close": "[g] of [Esc] sluiten",
       "help.cgear": "[g] uitrustingsslots, uitrustingstypes & totalen",
+      "help.csound": "[m] geluid aan/uit",
+      "log.soundon": "Geluid aan.",
+      "log.soundoff": "Geluid uit.",
+      "bar.muted": "[m] geluid: uit",
     },
   };
   for (var LX in EXTRA) {

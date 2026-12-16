@@ -13,6 +13,7 @@ global.localStorage = {
 
 require("../js/rng.js");
 require("../js/i18n.js");
+require("../js/sound.js");
 require("../js/data.js");
 require("../js/world.js");
 require("../js/game.js");
@@ -74,6 +75,31 @@ section("Open world generation");
   check("12 worlds: all towns + shrine reachable from spawn", allConnected);
   check("passability matches biome solidity", solidOk);
   check("multiple biomes present", biomesSeen.size >= 5, "biomes=" + biomesSeen.size);
+}
+
+// ---------------------------------------------------------------- sound
+section("Sound");
+{
+  const fs = require("fs");
+  check("sound registry exists", RL.SFX && Object.keys(RL.SFX).length >= 15);
+  // every effect the game triggers must be declared in the registry
+  const src = fs.readFileSync(__dirname + "/../js/game.js", "utf8");
+  const used = {};
+  const re = /sfx\("([a-z]+)"\)/g;
+  let mm;
+  while ((mm = re.exec(src))) used[mm[1]] = true;
+  check("game.js triggers a healthy number of effects", Object.keys(used).length >= 12,
+    "used=" + Object.keys(used).length);
+  const missing = Object.keys(used).filter(n => !RL.SFX[n]);
+  check("every sfx() name is declared in RL.SFX", missing.length === 0, missing.join(","));
+  // headless (no WebAudio): play/toggle/unlock must be safe no-ops
+  let threw = false;
+  try { RL.Sound.play("hit"); RL.Sound.play("nope"); RL.Sound.unlock(); } catch (e) { threw = true; }
+  check("sound degrades gracefully without WebAudio", !threw);
+  const wasMuted = RL.Sound.muted();
+  const nowMuted = RL.Sound.toggle();
+  check("mute toggle flips state", nowMuted === !wasMuted);
+  RL.Sound.toggle(); // restore
 }
 
 // ---------------------------------------------------------------- new game
@@ -346,9 +372,11 @@ section("Gather nodes & materials");
   check("spent node yields nothing", st.player.inv.filter(i => i.kind === "material").length === matCount);
 
   // after the respawn interval it works again
+  // (the player stands ON the node after the check above: step off, then back on)
   target.respawnAt = st.turn;
   RL.Game.act(st, { type: "wait" });
   check("node respawns after its interval", target.ready === true);
+  RL.Game.act(st, { type: "move", dx: 1, dy: 0 });
   RL.Game.act(st, { type: "move", dx: -1, dy: 0 });
   check("respawned node yields again", st.player.inv.filter(i => i.kind === "material").length > matCount);
 }
@@ -532,7 +560,7 @@ section("i18n coverage for gear & materials");
     "shop.upgrade", "shop.upgradehint", "shop.smithhint",
     "help.mat", "help.m1", "help.m2", "help.m3",
     "gear.title", "st.empty", "gear.stats", "gear.mats", "gear.hint", "gear.close",
-    "help.cgear",
+    "help.cgear", "help.csound", "log.soundon", "log.soundoff", "bar.muted",
   ];
   const saved = RL.lang;
   const missing = [];

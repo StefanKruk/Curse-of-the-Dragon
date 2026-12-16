@@ -55,6 +55,10 @@ and switchable on the title screen.
   points you spend on Strength, Dexterity, Intelligence or Vitality.
 - **5 languages** — EN / IT / FR / DE / NL with EN fallback; auto-detected and
   switchable with `L` or clicks on the title screen.
+- **Sound** — every effect (hits, crits, kills, gold, potions, spells,
+  gathering, upgrades, level-ups, death, victory) is synthesized live with the
+  WebAudio API: zero audio files, zero dependencies. `M` toggles sound and the
+  choice is remembered.
 - **Scales to your screen** — the viewport is measured from the character grid
   and the window, so a 1920×1080 browser gets a ~131×31 tile map instead of a
   small fixed card.
@@ -86,6 +90,7 @@ so it also runs straight from the filesystem.
 | `g` | Equipment menu — all gear slots, types & totals (`1-5` equip best spare) |
 | `t` | Training — spend stat points |
 | `S` / `L` | Save / load |
+| `M` | Sound on/off |
 | `?` | Help |
 | `L` (title) | Cycle language |
 
@@ -128,6 +133,7 @@ index.html      page shell + script order
 style.css       terminal theme, biome & NPC colors
 js/rng.js       seeded PRNG (xmur3 + sfc32), serializable state
 js/i18n.js      translations (en/it/fr/de/nl) + EN fallback
+js/sound.js     WebAudio synth effects (no audio files), mute persistence
 js/data.js      tuning constants, biomes, classes, monsters, shops
 js/world.js     noise-based open-world generation + FOV / LOS + city walls
 js/game.js      rules: turns, combat, XP, rings, trading (DOM-free)

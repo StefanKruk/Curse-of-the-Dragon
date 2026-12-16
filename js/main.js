@@ -243,6 +243,7 @@
 
   function onKeydown(e) {
     var key = e.key;
+    if (RL.Sound) RL.Sound.unlock(); // browsers need a gesture before audio
 
     // ---- title screen ----
     if (mode === "title") {
@@ -279,6 +280,11 @@
       }
       if (key === "r" || key === "R") { els.seedInput.value = RL.randomSeed(); return; }
       if (key === "l" || key === "L") { cycleLang(); return; }
+      if (key === "m" || key === "M") {
+        var nowMuted = RL.Sound.toggle();
+        if (!nowMuted) RL.Sound.play("gold"); // audible confirmation when switching on
+        return;
+      }
       return;
     }
 
@@ -304,6 +310,14 @@
 
     if (key === "." || key === " ") { e.preventDefault(); act({ type: "wait" }); return; }
     var lk = key.length === 1 ? key.toLowerCase() : key;
+
+    if (lk === "m" || key === "M") {
+      e.preventDefault();
+      var muted = RL.Sound.toggle();
+      RL.Game.log(state, t(muted ? "log.soundoff" : "log.soundon"), "dim");
+      RL.UI.renderAll(state);
+      return;
+    }
 
     if (lk === "q" || lk === "e") {
       var spells = RL.CLASSES[state.player.cls].spells;
@@ -437,13 +451,26 @@
     els.seedReroll = document.getElementById("seed-reroll");
 
     els.seedInput.value = RL.randomSeed();
-    els.btnStart.addEventListener("click", function () { els.seedInput.blur(); startNewGame(); });
-    els.btnContinue.addEventListener("click", function () {
-      if (!els.btnContinue.classList.contains("disabled")) doContinue();
+    els.btnStart.addEventListener("click", function () {
+      els.seedInput.blur();
+      if (RL.Sound) RL.Sound.play("ui");
+      startNewGame();
     });
-    els.seedReroll.addEventListener("click", function () { els.seedInput.value = RL.randomSeed(); });
+    els.btnContinue.addEventListener("click", function () {
+      if (!els.btnContinue.classList.contains("disabled")) {
+        if (RL.Sound) RL.Sound.play("ui");
+        doContinue();
+      }
+    });
+    els.seedReroll.addEventListener("click", function () {
+      els.seedInput.value = RL.randomSeed();
+      if (RL.Sound) RL.Sound.play("ui");
+    });
 
     document.addEventListener("keydown", onKeydown);
+    document.addEventListener("pointerdown", function () {
+      if (RL.Sound) RL.Sound.unlock();
+    });
     window.addEventListener("beforeunload", function () {
       if (mode === "game" && state && !state.over) RL.Save.write(state);
     });

@@ -1,15 +1,32 @@
 /* save.js - save/load game state to localStorage (open-world format v3).
    v2 saves are migrated on load: gear slots default to empty and gather
-   nodes are regenerated fresh (all ready). */
+   nodes are regenerated fresh (all ready). Saves from the pre-rename
+   "seeded-deep-save-v2" key are migrated to the current key on first use;
+   ancient v1 fossils (unloadable by any current code) are pruned. */
 (function () {
   "use strict";
   var RL = (window.RL = window.RL || {});
   var CFG = RL.CFG;
   var World = RL.World;
-  var SAVE_KEY = "seeded-deep-save-v2"; // key kept from v2 for continuity
+  var SAVE_KEY = "curse-of-dragon-save";
+  var LEGACY_KEY = "seeded-deep-save-v2"; // pre-rename key, migrated once
   var SAVE_VERSION = 3;
 
   function versionOk(v) { return v === SAVE_VERSION || v === 2; }
+
+  /* Raw save payload: current key first, then the legacy key (migrating
+     its content over and removing the old entry). */
+  function rawSave() {
+    try {
+      var raw = localStorage.getItem(SAVE_KEY);
+      if (raw) return raw;
+      var legacy = localStorage.getItem(LEGACY_KEY);
+      if (!legacy) return null;
+      localStorage.setItem(SAVE_KEY, legacy);
+      localStorage.removeItem(LEGACY_KEY);
+      return legacy;
+    } catch (e) { return null; }
+  }
 
   /* Fresh node list with live state, ids continuing after `startId`. */
   function freshNodes(gen, startId) {
@@ -49,13 +66,26 @@
 
   var Save = (RL.Save = {});
 
+  /* Remove fossil entries from ancient versions that no current code can
+     load - they only ever confuse the storage view. */
+  Save.prune = function () {
+    try {
+      var doomed = [];
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (/^seeded-deep-save-(v0|v1)$/.test(k)) doomed.push(k);
+      }
+      for (var d = 0; d < doomed.length; d++) localStorage.removeItem(doomed[d]);
+    } catch (e) { /* ignore */ }
+  };
+
   Save.has = function () {
-    try { return !!localStorage.getItem(SAVE_KEY); } catch (e) { return false; }
+    try { return !!rawSave(); } catch (e) { return false; }
   };
 
   Save.info = function () {
     try {
-      var raw = localStorage.getItem(SAVE_KEY);
+      var raw = rawSave();
       if (!raw) return null;
       var data = JSON.parse(raw);
       if (!versionOk(data.v) || data.mapW !== CFG.MAP_W || data.mapH !== CFG.MAP_H) {
@@ -110,7 +140,7 @@
      entities and shops come from the save. */
   Save.read = function () {
     try {
-      var raw = localStorage.getItem(SAVE_KEY);
+      var raw = rawSave();
       if (!raw) return null;
       var data = JSON.parse(raw);
       if (!versionOk(data.v) || data.mapW !== CFG.MAP_W || data.mapH !== CFG.MAP_H) {

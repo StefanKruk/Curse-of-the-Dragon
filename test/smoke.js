@@ -6,6 +6,8 @@
 global.window = global;
 global.localStorage = {
   _m: {},
+  get length() { return Object.keys(this._m).length; },
+  key(i) { const ks = Object.keys(this._m); return i < ks.length ? ks[i] : null; },
   getItem(k) { return Object.prototype.hasOwnProperty.call(this._m, k) ? this._m[k] : null; },
   setItem(k, v) { this._m[k] = String(v); },
   removeItem(k) { delete this._m[k]; },
@@ -645,6 +647,84 @@ section("City fog lift");
   check("re-entering a city lights it again", areaState(st.map, town0, st.map.visible));
 }
 
+// ---------------------------------------------------------------- item stacking
+section("Item stacking");
+{
+  const st = RL.Game.newGame("stack-test", "warrior");
+  const p = st.player;
+
+  // materials merge into counted stacks
+  RL.Game.addToInv(st, { kind: "material", mat: "ore", nameKey: "mat.ore" });
+  RL.Game.addToInv(st, { kind: "material", mat: "ore", nameKey: "mat.ore", count: 2 });
+  check("materials merge into one stack", p.inv.length === 1 && p.inv[0].count === 3);
+  RL.Game.addToInv(st, { kind: "material", mat: "dust", nameKey: "mat.dust" });
+  check("different materials stay separate", p.inv.length === 2);
+  check("countMat sums stack counts", RL.Game.countMat(st, "ore") === 3);
+
+  // potions stack and are consumed one at a time
+  RL.Game.addToInv(st, { kind: "potion", ptype: "heal", nameKey: "item.heal", count: 2 });
+  const potIdx = p.inv.findIndex(i => i.kind === "potion");
+  p.hp = 1;
+  RL.Game.useItem(st, potIdx);
+  check("drinking decrements the stack", p.inv[potIdx].count === 1);
+  RL.Game.useItem(st, potIdx);
+  check("last potion is removed", !p.inv.some(i => i.kind === "potion"));
+
+  // scrolls stack
+  RL.Game.addToInv(st, { kind: "scroll", sid: "mapping", nameKey: "item.scroll.mapping" });
+  RL.Game.addToInv(st, { kind: "scroll", sid: "mapping", nameKey: "item.scroll.mapping" });
+  const scrollEntry = p.inv.find(i => i.sid === "mapping");
+  check("scrolls merge into one entry", scrollEntry && scrollEntry.count === 2);
+
+  // gear never stacks, even when identical
+  RL.Game.addToInv(st, { kind: "weapon", name: "Dagger A", dmg: [1, 3] });
+  RL.Game.addToInv(st, { kind: "weapon", name: "Dagger A", dmg: [1, 3] });
+  check("identical gear stays separate entries",
+    p.inv.filter(i => i.name === "Dagger A").length === 2);
+
+  // selling takes one unit from a stack
+  const shop = st.shops.find(s => s.kind === "merchant");
+  const oreIdx = p.inv.findIndex(i => i.kind === "material");
+  const goldB = p.gold;
+  RL.Game.sellItem(st, shop, oreIdx);
+  check("sell takes one unit from the stack", p.inv[oreIdx].count === 2);
+  check("gold paid for a single unit",
+    p.gold === goldB + RL.Game.sellPrice({ kind: "material", mat: "ore", nameKey: "mat.ore" }));
+  check("sold unit enters stock without a count",
+    shop.stock.some(i => i.kind === "material" && i.count == null));
+
+  // upgrades consume from stacks
+  p.gold = 1000;
+  p.inv.push({ kind: "material", mat: "dust", nameKey: "mat.dust", count: 5 });
+  const dustEntry = p.inv[p.inv.length - 1];
+  RL.Game.doUpgrade(st, { item: p.armor }); // +1 level costs 1 dust
+  check("upgrade consumed one unit from the stack", dustEntry.count === 4);
+  RL.Game.doUpgrade(st, { item: p.armor }); // +2 level costs 2 dust
+  check("second upgrade consumed two units", dustEntry.count === 2 && p.armor.plus === 2);
+
+  // harvesting yields one stacked entry
+  const st2 = RL.Game.newGame("stack-harvest", "warrior");
+  let target = null;
+  for (const n of st2.nodes) {
+    if (!RL.World.passAt(st2.map, n.x + 1, n.y)) continue;
+    st2.monsters = st2.monsters.filter(m => Math.max(Math.abs(m.x - n.x), Math.abs(m.y - n.y)) > 3);
+    target = n; break;
+  }
+  st2.monsters = st2.monsters.filter(m =>
+    Math.max(Math.abs(m.x - target.x), Math.abs(m.y - target.y)) > 3);
+  st2.player.x = target.x + 1; st2.player.y = target.y;
+  RL.Game.act(st2, { type: "move", dx: -1, dy: 0 });
+  check("harvest yields a single stacked entry",
+    st2.player.inv.filter(i => i.kind === "material").length === 1 &&
+    (st2.player.inv[0].count || 1) >= 1);
+
+  // stack counts survive save/load
+  RL.Save.write(st);
+  const loaded = RL.Save.read();
+  check("stack counts persist through save",
+    loaded.player.inv.some(i => i.kind === "material" && i.count === 2));
+}
+
 // ---------------------------------------------------------------- town sanctuary
 section("Town sanctuary");
 {
@@ -739,17 +819,26 @@ section("Save / load with gear, materials & nodes");
       loaded.player.head === null && loaded.player.hands === null);
   }
 
-  // v2 save -> migrated on load
-  const raw = JSON.parse(localStorage.getItem("seeded-deep-save-v2"));
+  // v2 save under the legacy key -> migrated on load
+  const raw = JSON.parse(localStorage.getItem("curse-of-dragon-save"));
   raw.v = 2;
   delete raw.nodes;
   delete raw.player.head; delete raw.player.hands; delete raw.player.feet;
   delete raw.player.weapon.kind; delete raw.player.armor.kind;
   localStorage.setItem("seeded-deep-save-v2", JSON.stringify(raw));
+  localStorage.removeItem("curse-of-dragon-save"); // force the legacy path
   const info2 = RL.Save.info();
-  check("v2 save accepted (not incompatible)", info2 && !info2.incompatible);
+  check("legacy v2 save accepted (not incompatible)", info2 && !info2.incompatible);
   const loaded2 = RL.Save.read();
-  check("v2 migration loads", !!loaded2);
+  check("legacy v2 save migrates and loads", !!loaded2);
+  check("legacy key removed after migration",
+    localStorage.getItem("seeded-deep-save-v2") === null &&
+    localStorage.getItem("curse-of-dragon-save") !== null);
+
+  // ancient fossils are pruned
+  localStorage.setItem("seeded-deep-save-v1", '{"v":1,"player":{"cls":"mage"}}');
+  RL.Save.prune();
+  check("v1 fossil pruned from storage", localStorage.getItem("seeded-deep-save-v1") === null);
   if (loaded2) {
     check("v2 migration: nodes regenerated ready",
       loaded2.nodes.length === st.nodes.length && loaded2.nodes.every(n => n.ready === true));

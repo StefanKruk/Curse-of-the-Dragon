@@ -200,6 +200,8 @@
     els.seedInput.value = seed;
     state = RL.Game.newGame(seed, selectedClass);
     enterGame();
+    // store immediately so the save always reflects the run in progress
+    RL.Save.write(state);
   }
 
   function doContinue() {
@@ -501,6 +503,7 @@
 
   // ------------------------------------------------------------ boot
   function boot() {
+    RL.Save.prune(); // drop unloadable fossils from ancient versions
     RL.UI.init();
     els.titleArt = document.getElementById("title-art");
     els.titleTag = document.getElementById("title-tag");

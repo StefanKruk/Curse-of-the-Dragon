@@ -110,5 +110,19 @@ check("kill message has no raw placeholders", last.indexOf("{") === -1 && last.i
   check("slam blocked by cooldown", st.player.cds.slam > st.turn);
 }
 
+// item stacking: materials merge, gear does not, sells decrement
+{
+  const st = RL.Game.newGame("qc-stack", "warrior");
+  RL.Game.addToInv(st, { kind: "material", mat: "ore", nameKey: "mat.ore" });
+  RL.Game.addToInv(st, { kind: "material", mat: "ore", nameKey: "mat.ore", count: 2 });
+  check("materials stack into one entry", st.player.inv.length === 1 && st.player.inv[0].count === 3);
+  RL.Game.addToInv(st, { kind: "weapon", name: "X", dmg: [1, 2] });
+  RL.Game.addToInv(st, { kind: "weapon", name: "X", dmg: [1, 2] });
+  check("gear does not stack", st.player.inv.filter(i => i.kind === "weapon").length === 2);
+  const shop = st.shops.find(s => s.kind === "merchant");
+  RL.Game.sellItem(st, shop, 0);
+  check("selling decrements the stack", st.player.inv[0].count === 2);
+}
+
 console.log(fails === 0 ? "QUICK CHECK PASSED" : "QUICK CHECK FAILED");
 process.exit(fails === 0 ? 0 : 1);

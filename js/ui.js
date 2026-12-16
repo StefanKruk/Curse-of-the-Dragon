@@ -1010,6 +1010,17 @@
       }
       var jSlain = state.slainBosses || [];
       for (var js = 0; js < jSlain.length; js++) setMark(jSlain[js].x, jSlain[js].y, "X", "c-hpbar-low");
+      // living arc bosses mark their lair ("!") until slain, so the sigil
+      // dungeons are findable without wandering the fog by chance
+      var jDgsL = state.dungeons || [];
+      for (var jdl = 0; jdl < jDgsL.length; jdl++) {
+        if (!jDgsL[jdl].boss) continue;
+        var jbm = null;
+        for (var jbm2 = 0; jbm2 < state.monsters.length; jbm2++) {
+          if (state.monsters[jbm2].type === jDgsL[jdl].boss) { jbm = state.monsters[jbm2]; break; }
+        }
+        if (jbm) setMark(jbm.x, jbm.y, "!", "c-points");
+      }
       for (var jy = 0; jy < DH; jy++) {
         var jsegs = [], jRunCls = null, jRunText = "";
         for (var jx = 0; jx < DW; jx++) {

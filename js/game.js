@@ -324,50 +324,8 @@
       var elite = rng.chance(0.12);
       makeMonster(state, rng, type, pos.x, pos.y, tier2, elite);
     }
-    // named bosses in the mid/far rings
-    var bossSpots = [
-      { type: "bonelord", ring: 2 },
-      { type: "voidmaw", ring: 4 },
-      { type: "dragon", ring: CFG.RING_MAX },
-    ];
-    for (i = 0; i < bossSpots.length; i++) {
-      var bpos = null;
-      for (var bt = 0; bt < 800 && !bpos; bt++) {
-        var bp = randomWildTile(state, rng, CFG.TOWN_SAFE + 2);
-        if (!bp) break;
-        if (Game.ringAt(state, bp.x, bp.y) === bossSpots[i].ring) bpos = bp;
-      }
-      if (!bpos) { // fallback: any spot at least one ring short of target
-        for (var bt2 = 0; bt2 < 800 && !bpos; bt2++) {
-          var bp2 = randomWildTile(state, rng, CFG.TOWN_SAFE + 2);
-          if (!bp2) break;
-          if (Game.ringAt(state, bp2.x, bp2.y) >= bossSpots[i].ring - 1) bpos = bp2;
-        }
-      }
-      if (bpos) makeMonster(state, rng, bossSpots[i].type, bpos.x, bpos.y, bossSpots[i].ring, false);
-    }
-    // shrine: guardian on the altar, amulet beside it, two elites nearby
-    var sh = state.map.shrine;
-    makeMonster(state, rng, "guardian", sh.x, sh.y, 4, false);
-    var amuletPos = null;
-    for (i = 0; i < DIRS8.length; i++) {
-      var ax2 = sh.x + DIRS8[i][0], ay2 = sh.y + DIRS8[i][1];
-      if (!World.passAt(state.map, ax2, ay2)) continue;
-      if (occupied(state, ax2, ay2)) continue;
-      amuletPos = { x: ax2, y: ay2 };
-      break;
-    }
-    if (!amuletPos) amuletPos = { x: sh.x, y: sh.y };
-    state.items.push({ id: state.nextId++, kind: "amulet", name: "the Star Amulet", x: amuletPos.x, y: amuletPos.y });
-    var elitePool = eligibleTypes(4);
-    var placed = 0;
-    for (i = 0; i < DIRS8.length && placed < 2; i++) {
-      var gx = sh.x + DIRS8[i][0] * 2, gy = sh.y + DIRS8[i][1] * 2;
-      if (!World.passAt(state.map, gx, gy)) continue;
-      if (occupied(state, gx, gy)) continue;
-      makeMonster(state, rng, elitePool[rng.int(elitePool.length)], gx, gy, 4, true);
-      placed++;
-    }
+    // The named arc bosses and the sealed Star Amulet are placed inside
+    // dungeons (see placeArcBosses below): the sigils are dungeon rewards.
 
     // ---- scattered loot, weighted by ring ----
     for (i = 0; i < CFG.LOOT; i++) {
@@ -395,6 +353,7 @@
     }
 
     populateDungeons(state);
+    placeArcBosses(state);
     World.computeFov(state.map, state.player.x, state.player.y);
   }
 
@@ -405,20 +364,29 @@
     var rng = RL.makeRng(state.seed + "::dungeon-content");
     for (var di = 0; di < state.dungeons.length; di++) {
       var dg = state.dungeons[di];
-      var mt = dg.tier === 0 ? 1 : dg.tier === 1 ? 3 : 4;
+      // dungeons are meant to hurt: one tier hotter than the open wilds at the
+      // same ring, so clearing them forces levels and gear before the lair
+      var mt = dg.tier === 0 ? 2 : dg.tier === 1 ? 4 : 5;
       var pool = eligibleTypes(mt);
       var ix, iy, tries;
-      var count = 4 + dg.tier * 2 + rng.int(3);
+      var count = 6 + dg.tier * 3 + rng.int(3);
+      var ps = state.puzzles || [];
       for (var mi = 0; mi < count; mi++) {
         for (tries = 0; tries < 60; tries++) {
           ix = dg.x0 + 1 + rng.int(dg.x1 - dg.x0 - 1);
           iy = dg.y0 + 1 + rng.int(dg.y1 - dg.y0 - 1);
           if (occupied(state, ix, iy)) continue;
+          // puzzle tiles stay clear: levers, plates and traps are set pieces
+          var onPuzzle = false;
+          for (var pi2 = 0; pi2 < ps.length; pi2++) {
+            if (ps[pi2].x === ix && ps[pi2].y === iy) { onPuzzle = true; break; }
+          }
+          if (onPuzzle) continue;
           break;
         }
         if (tries >= 60) continue;
         makeMonster(state, rng, pool[rng.int(pool.length)], ix, iy, mt,
-          rng.chance(0.15 + dg.tier * 0.15));
+          rng.chance(0.25 + dg.tier * 0.2));
       }
       var piles = 3 + dg.tier * 2 + rng.int(2);
       for (var li = 0; li < piles; li++) {
@@ -454,6 +422,52 @@
           iy = dg.y0 + 1 + rng.int(dg.y1 - dg.y0 - 1);
           if (occupied(state, ix, iy)) continue;
           state.items.push({ id: state.nextId++, kind: "key", nameKey: "item.key", x: ix, y: iy });
+          break;
+        }
+      }
+    }
+  }
+
+  /* The victory arc lives in dungeons: the three named bosses each guard one
+     dungeon (sorted by distance from the spawn town), the farthest being the
+     dragon's lair, where the sealed Star Amulet waits. Slain bosses drop their
+     sigil (see killMonster), so all three seals are guaranteed dungeon
+     rewards — and the journal marks each living lair with "!". */
+  function placeArcBosses(state) {
+    var dgs = state.dungeons || [];
+    if (dgs.length < 3) return;
+    var rng = RL.makeRng(state.seed + "::arc-bosses");
+    var t0 = state.map.towns[0];
+    var order = dgs.slice().sort(function (a, b) {
+      var da = Math.abs((a.x0 + a.x1) / 2 - t0.x) + Math.abs((a.y0 + a.y1) / 2 - t0.y);
+      var db = Math.abs((b.x0 + b.x1) / 2 - t0.x) + Math.abs((b.y0 + b.y1) / 2 - t0.y);
+      return da - db;
+    });
+    var plan = [
+      { type: "bonelord", ring: 2, dg: order[0] },
+      { type: "voidmaw", ring: 4, dg: order[order.length >> 1] },
+      { type: "dragon", ring: CFG.RING_MAX, dg: order[order.length - 1] },
+    ];
+    for (var pi = 0; pi < plan.length; pi++) {
+      var dg = plan[pi].dg;
+      var spot = null;
+      for (var tries = 0; tries < 200 && !spot; tries++) {
+        var ix = dg.x0 + 1 + rng.int(dg.x1 - dg.x0 - 1);
+        var iy = dg.y0 + 1 + rng.int(dg.y1 - dg.y0 - 1);
+        if (occupied(state, ix, iy)) continue;
+        spot = { x: ix, y: iy };
+      }
+      if (!spot) spot = { x: (dg.x0 + dg.x1) >> 1, y: (dg.y0 + dg.y1) >> 1 };
+      makeMonster(state, rng, plan[pi].type, spot.x, spot.y, plan[pi].ring, false);
+      dg.boss = plan[pi].type;
+      if (plan[pi].type === "dragon") {
+        // the sealed Star Amulet waits in the lair, beside the dragon
+        var cand = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+        for (var ci = 0; ci < cand.length; ci++) {
+          var ax = spot.x + cand[ci][0], ay = spot.y + cand[ci][1];
+          if (!World.passAt(state.map, ax, ay)) continue;
+          if (occupied(state, ax, ay)) continue;
+          state.items.push({ id: state.nextId++, kind: "amulet", name: "the Star Amulet", x: ax, y: ay });
           break;
         }
       }
@@ -1115,7 +1129,7 @@
         Game.log(state, RL.t("log.pickgold", { n: amt }), "loot");
         state.items.splice(i, 1);
       } else if (it.kind === "amulet") {
-        // the shrine seal only opens for a bearer of three dragon sigils
+        // the lair seal only opens for a bearer of three dragon sigils
         var haveSigils = Game.countSigils(state);
         if (haveSigils < RL.SIGIL_COUNT) {
           Game.log(state, RL.t("log.sealed", { need: RL.SIGIL_COUNT, have: haveSigils }), "dim");

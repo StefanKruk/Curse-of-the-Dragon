@@ -17,9 +17,13 @@ and switchable on the title screen.
   you have only remembered.
 - **Dungeons with locked doors** — seven walled dungeons (crypts, sunken
   keeps, dragon vaults) hide tier-scaled monsters and raw loot: material
-  piles, gold, gear. Their doors stay **locked until an Iron Key** turns them;
-  keys drop from elites, lie in the wilds, or are sold by wizards — and keeps
-  and vaults guard spare keys. Opened doors persist across saves.
+  piles, gold, gear. They are **meant to hurt**: crypts field tier-2 monsters,
+  keeps tier 4, vaults the full deep-ring roster — in bigger numbers and with
+  more elites than the wilds, so levels and gear come first. Their doors stay
+  **locked until an Iron Key** turns them; keys drop from elites, lie in the
+  wilds, or are sold by wizards — and keeps and vaults guard spare keys.
+  Opened doors persist across saves. Three dungeons guard the dragon-arc
+  bosses (see below).
 - **Enchanting** — wizards bind one random enchantment onto a piece of gear
   (gold + ether dust): *of Might* (+2 dmg), *of Keenness* (+8% crit), *of the
   Turtle* (+2 def), *of Vitality* (+10 HP), *of Swiftness* (+6% dodge).
@@ -117,7 +121,8 @@ and switchable on the title screen.
   it. Pure atmosphere; no rule ever changes.
 - **Journal** — press `o` (or menu option 5) for a full-map view of everything
   you've explored at half scale, with waypoints for towns (`T`), dungeon doors
-  (locked `+` / opened `/`), the shrine (`*`) and slain bosses (`X`).
+  (locked `+` / opened `/`), the shrine (`*`), slain bosses (`X`) and living
+  boss lairs (`!`).
   Unexplored land stays blank, so the fog never leaks.
 - **Item properties** — weapons roll an **attack speed** (`spd 1-2`): fast
   blades sometimes strike a second time in the same turn. Shop stock is
@@ -131,12 +136,16 @@ and switchable on the title screen.
   spawns and tracks you map-wide, ignoring wandering and closing distance every
   turn. Towns still shelter you: it waits outside the walls. Kill it for its
   greaves; it never respawns.
-- **The dragon arc** — the Star Shrine seal only opens for a bearer of **three
-  dragon sigils**, dropped by the three named bosses: the Bonelord (ring 2),
-  the Voidmaw (ring 4) and the **Dragon** (ring 5, the farthest ring). Sigils
-  are protected quest items — shops won't buy them and they can't be stacked.
-- **Goal** — gather the three sigils, reach the Star Shrine in the far lands
-  and claim the Star Amulet (`*`). Win, then keep roaming in endless mode.
+- **The dragon arc** — the three named bosses now **guard dungeons**: the
+  Bonelord, the Voidmaw and the **Dragon** each hold a sealed dungeon (sorted
+  by distance from home), and slaying one drops its **dragon sigil** — the
+  seals are guaranteed dungeon rewards, and the journal marks each living lair
+  with `!`. Sigils are protected quest items — shops won't buy them and they
+  can't be stacked.
+- **Goal** — gather the three sigils from the lairs, then enter the
+  **Dragon's dungeon**: the farthest one, where the Dragon waits beside the
+  sealed **Star Amulet**. Its lair seal only opens for a bearer of all three
+  sigils. Win, then keep roaming in endless mode.
 - **GitHub Pages ready** — pure static files with relative paths.
 
 ## Play locally

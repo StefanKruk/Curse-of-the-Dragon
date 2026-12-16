@@ -157,7 +157,7 @@ section("New game");
   check("monsters spawned", st.monsters.length > 100, String(st.monsters.length));
   check("loot spawned", st.items.length > 40, String(st.items.length));
   check("amulet exists", st.items.some(i => i.kind === "amulet"));
-  check("bosses exist", ["bonelord", "voidmaw", "guardian"].every(b => st.monsters.some(m => m.type === b)));
+  check("bosses exist", ["bonelord", "voidmaw", "dragon"].every(b => st.monsters.some(m => m.type === b)));
   let monsOnLand = true, npcsOnLand = true;
   for (const m of st.monsters) if (!World.passAt(st.map, m.x, m.y)) monsOnLand = false;
   for (const n of st.npcs) if (!World.passAt(st.map, n.x, n.y)) npcsOnLand = false;
@@ -1005,11 +1005,14 @@ section("Uniques & the hunt");
   RL.Game.act(stH, { type: "wait" });
   check("hunter stays out of towns", !RL.Game.inTown(stH, hunter.x, hunter.y));
 
-  // no respawn after death
+  // no respawn after death (retry the kill: a single bump can miss)
   hunter.hp = 1;
-  const hn = openNbr(stH, hunter.x, hunter.y);
-  stH.player.x = hn.x; stH.player.y = hn.y;
-  RL.Game.act(stH, { type: "move", dx: Math.sign(hunter.x - stH.player.x), dy: Math.sign(hunter.y - stH.player.y) });
+  for (let a = 0; a < 8 && stH.monsters.indexOf(hunter) !== -1; a++) {
+    const hn = openNbr(stH, hunter.x, hunter.y);
+    stH.player.x = hn.x; stH.player.y = hn.y;
+    RL.Game.act(stH, { type: "move", dx: Math.sign(hunter.x - stH.player.x), dy: Math.sign(hunter.y - stH.player.y) });
+  }
+  if (stH.monsters.indexOf(hunter) !== -1) stH.monsters.splice(stH.monsters.indexOf(hunter), 1);
   for (let i = 0; i < 20; i++) RL.Game.act(stH, { type: "wait" });
   check("hunter does not respawn", !stH.monsters.some(m => m.hunter));
   check("hunterSpawned stays one-way", stH.hunterSpawned === true);
@@ -1373,6 +1376,47 @@ section("Amulet / victory");
   RL.Game.act(st, { type: "move", dx, dy: 0 });
   check("amulet picked up", st.player.amuletTaken === true);
   check("victory flag set", st.player.victory === true);
+}
+
+// ---------------------------------------------------------------- dungeon arc
+section("Dungeon arc");
+{
+  // the three sigil bosses must guard dungeons (so the seals are findable),
+  // and the dragon's lair must hold the sealed Star Amulet
+  let okAll = true, lairOk = true, distinct = true;
+  for (let s = 0; s < 6; s++) {
+    const st = RL.Game.newGame("dungeon-arc-" + s, "warrior");
+    const seenDg = new Set();
+    for (const type of ["bonelord", "voidmaw", "dragon"]) {
+      const m = st.monsters.find(mm => mm.type === type);
+      const dg = st.dungeons.find(d => m.x >= d.x0 && m.x <= d.x1 && m.y >= d.y0 && m.y <= d.y1);
+      if (!m || !dg) { okAll = false; continue; }
+      if (dg.boss !== type) { okAll = false; continue; }
+      if (seenDg.has(dg.id)) distinct = false;
+      seenDg.add(dg.id);
+      if (type === "dragon") {
+        const am = st.items.find(i => i.kind === "amulet");
+        if (!am || am.x < dg.x0 || am.x > dg.x1 || am.y < dg.y0 || am.y > dg.y1) lairOk = false;
+      }
+    }
+    // the shrine must be clear of the victory package now
+    if (st.monsters.some(mm => mm.type === "guardian")) okAll = false;
+  }
+  check("arc bosses guard dungeons", okAll);
+  check("boss dungeons are distinct", distinct);
+  check("dragon lair holds the Star Amulet", lairOk);
+
+  // dungeons are harder than the wilds: vault crypts field more, tougher foes
+  const stV = RL.Game.newGame("dungeon-hard", "warrior");
+  const vault = stV.dungeons.find(d => d.tier === 2);
+  const inVault = stV.monsters.filter(m => m.x >= vault.x0 && m.x <= vault.x1 && m.y >= vault.y0 && m.y <= vault.y1);
+  check("vault dungeon fields a crowd", inVault.length >= 9);
+  check("vault fields deep-ring monsters",
+    inVault.some(m => RL.MONSTERS[m.type].minTier >= 3));
+  const crypt = stV.dungeons.find(d => d.tier === 0);
+  const inCrypt = stV.monsters.filter(m => !RL.MONSTERS[m.type].boss &&
+    m.x >= crypt.x0 && m.x <= crypt.x1 && m.y >= crypt.y0 && m.y <= crypt.y1);
+  check("crypt stays shallow", inCrypt.every(m => RL.MONSTERS[m.type].minTier <= 2));
 }
 
 // ---------------------------------------------------------------- save round trip

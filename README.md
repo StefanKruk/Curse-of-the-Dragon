@@ -207,20 +207,7 @@ A mountains  = swamp       . road         # city wall / dungeon wall
 Monsters: `r` rat, `b` bat, `k` kobold, `g` goblin, `c` cultist, `w` warg,
 `o` orc, `s` skeleton, `z` zombie, `S` serpent, `G` ghoul, `O` ogre,
 `n` necromancer, `T` troll, `D` drake, `V` vampire,
-`X` Bonelord, `K` Voidmaw, `&` Tomb Guardian. Bright pink = elite.
-
-## Host on GitHub Pages
-
-The whole game is the files in this repository — `index.html`, `style.css`
-and `js/`. To publish:
-
-1. Create a repository and push these files (repo root, or a `docs/` folder).
-2. In **Settings → Pages**, set *Source* to `Deploy from a branch`, choose
-   `main` (or `docs/`), folder `/ (root)` (or `/docs`).
-3. Save. The game is live at `https://<user>.github.io/<repo>/`.
-
-All asset paths are relative, so the game works from a project subpath as well
-as from a custom domain root. No server configuration, no build pipeline.
+`X` Bonelord, `K` Voidmaw. Bright pink = elite.
 
 ## Project layout
 

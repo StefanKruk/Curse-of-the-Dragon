@@ -778,6 +778,7 @@ section("i18n coverage for gear & materials");
     "log.slam", "log.backstab", "log.secondwind", "log.vanish", "log.vanishnone",
     "log.noslam", "log.notready", "lead.slam", "lead.backstab",
     "log.mustion", "log.musicoff", "bar.musicoff", "help.cmusic",
+    "shop.moreitems",
   ];
   const saved = RL.lang;
   const missing = [];

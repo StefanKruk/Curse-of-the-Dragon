@@ -491,7 +491,8 @@
     var o = UI.overlay;
     if (!o) return;
     var state = UI.state;
-    var CW = 58;
+    // the upgrade workbench carries stat deltas + costs on one line: wider box
+    var CW = (o.name === "shop" && o.data.mode === "upgrade") ? 70 : 58;
     var lines;
 
     if (o.name === "inventory") {
@@ -602,7 +603,9 @@
         shopTitle = t("shop.upgrade");
         var upList = RL.Game.upgradable(state);
         if (upList.length === 0) S.push({ t: t("inv.empty"), c: "c-dim" });
-        for (var u = 0; u < upList.length; u++) {
+        // only the first 9 entries are selectable (number keys 1-9)
+        var upShown = Math.min(upList.length, 9);
+        for (var u = 0; u < upShown; u++) {
           var ent = upList[u];
           var eIt = ent.item;
           var ePlus = eIt.plus || 0;
@@ -613,14 +616,19 @@
           var eCost = RL.Game.upgradeCost(eIt);
           var eHave = RL.Game.countMat(state, eCost.mat);
           var canDo = eHave >= eCost.mats && state.player.gold >= eCost.gold;
-          var statNow = eIt.kind === "weapon"
-            ? "(" + eIt.dmg[0] + "-" + eIt.dmg[1] + " " + t("shop.dmg") + ")"
-            : "(" + eIt.def + " " + t("shop.def") + ")";
+          // show exactly how much stronger the upgrade makes the piece
+          var gain = eIt.kind === "weapon"
+            ? t("shop.dmg") + " " + eIt.dmg[0] + "-" + eIt.dmg[1] +
+              " → " + (eIt.dmg[0] + 1) + "-" + (eIt.dmg[1] + 1)
+            : t("shop.def") + " " + eIt.def + " → " + (eIt.def + 1);
           S.push({
-            t: " " + (u + 1) + ". " + eIt.name + " [" + t(ent.label) + "] " + statNow + "  →  " +
-              eCost.mats + "× " + RL.t(RL.MATERIALS[eCost.mat].nameKey) + ", " + eCost.gold + "g",
+            t: " " + (u + 1) + ". " + eIt.name + " [" + t(ent.label) + "] " + gain +
+              "   " + eCost.mats + "× " + RL.t(RL.MATERIALS[eCost.mat].nameKey) + ", " + eCost.gold + "g",
             c: canDo ? "c-gold" : "c-dim",
           });
+        }
+        if (upList.length > upShown) {
+          S.push({ t: t("shop.moreitems", { n: upList.length - upShown }), c: "c-dim" });
         }
         S.push({ t: "", c: "c-text" });
         S.push({ t: t("shop.upgradehint"), c: "c-dim" });

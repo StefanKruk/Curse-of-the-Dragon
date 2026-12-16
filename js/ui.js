@@ -199,7 +199,8 @@
     }
     for (i = 0; i < state.items.length; i++) {
       var it = state.items[i];
-      if (map.explored[World.idx(it.x, it.y)]) itemGrid[World.idx(it.x, it.y)] = it;
+      var iidx = World.idx(it.x, it.y);
+      if (map.explored[iidx] || map.visible[iidx]) itemGrid[iidx] = it;
     }
     for (i = 0; i < state.npcs.length; i++) {
       var n = state.npcs[i];
@@ -208,7 +209,8 @@
     var nodeGrid = {};
     for (i = 0; i < (state.nodes || []).length; i++) {
       var nd = state.nodes[i];
-      if (map.explored[World.idx(nd.x, nd.y)]) nodeGrid[World.idx(nd.x, nd.y)] = nd;
+      var nidx = World.idx(nd.x, nd.y);
+      if (map.explored[nidx] || map.visible[nidx]) nodeGrid[nidx] = nd;
     }
 
     var rows = [];
@@ -222,7 +224,9 @@
 
         if (x === p.x && y === p.y) {
           cell = { ch: "@", cls: "c-player" };
-        } else if (map.explored[idx]) {
+        } else if (map.explored[idx] || map.visible[idx]) {
+          // draw remembered tiles, plus anything currently in sight (the
+          // city fog-lift makes distant tiles visible without memorizing them)
           var vis = !!map.visible[idx];
           if (vis && mobGrid[idx]) {
             var mob = mobGrid[idx];

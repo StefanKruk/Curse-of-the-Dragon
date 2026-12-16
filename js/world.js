@@ -417,12 +417,13 @@
 
   RL.World.computeFov = function (map, px, py, radius) {
     // inside a walled city the fog lifts entirely: everything is in sight
-    // and remembered (cities are lit sanctuaries)
+    // (cities are lit sanctuaries). Only current vision is lifted - the
+    // explored memory is NOT filled, so leaving the city restores fog.
     var towns = map.towns || [];
     for (var ti = 0; ti < towns.length; ti++) {
       if (cheb(px, py, towns[ti].x, towns[ti].y) <= CFG.TOWN_SAFE) {
         map.visible.fill(1);
-        map.explored.fill(1);
+        map.explored[idx(px, py)] = 1;
         return;
       }
     }

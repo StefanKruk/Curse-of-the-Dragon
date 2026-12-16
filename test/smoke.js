@@ -438,8 +438,9 @@ section("City fog lift");
 {
   const st = RL.Game.newGame("fog-test", "warrior");
   // spawn is at the gate, inside the sanctuary: fog must be off immediately
-  check("gate spawn reveals the whole map",
-    st.map.visible.every(v => v === 1) && st.map.explored.every(v => v === 1));
+  check("gate spawn: whole map in sight", st.map.visible.every(v => v === 1));
+  check("gate spawn: world is NOT memorized (fog returns outside)",
+    !st.map.explored.every(v => v === 1));
 
   const town = st.map.towns[1];
   st.player.x = town.x; st.player.y = town.y;

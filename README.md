@@ -88,7 +88,10 @@ and switchable on the title screen.
 - **Achievements & endless score** — milestones (first kill, first unique,
   ring 5, surviving 600 turns, winning) unlock to persistent storage, and each
   finished run banks an endless score shown on the title, death and victory
-  screens. Permadeath never wipes them.
+  screens. Permadeath never wipes them. Each achievement is its own module in
+  `js/achievements/` — it owns its condition and its progress tracker — and
+  the achievements overlay shows live progress (`Ausdauer 120/600`), not just
+  earned ticks.
 - **Status effects** — combat carries a tactical layer: **poison**, **burn**,
   **bleed** tick damage each turn and **stun** blocks a monster's action. Fire
   burns, blades bleed, serpent venom festers, and heavy blows can wind ogres

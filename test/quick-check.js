@@ -5,6 +5,12 @@ global.localStorage = { getItem() { return null; }, setItem() {}, removeItem() {
 require("../js/rng.js");
 require("../js/i18n.js");
 require("../js/data.js");
+require("../js/achievements/core.js");
+require("../js/achievements/firstkill.js");
+require("../js/achievements/unique.js");
+require("../js/achievements/ring5.js");
+require("../js/achievements/survive.js");
+require("../js/achievements/win.js");
 require("../js/world.js");
 require("../js/game.js");
 const RL = global.RL;

@@ -1081,11 +1081,17 @@
 
     else if (o.name === "achv") {
       var A = [];
-      var alist = RL.ACHV_LIST || [];
+      var alist = RL.Achievements.list;
       for (var ai2 = 0; ai2 < alist.length; ai2++) {
-        var aid = alist[ai2];
-        var aun = !!RL.Achievements.unlocked[aid];
-        A.push({ t: (aun ? "[x] " : "[ ] ") + t("achv." + aid), c: aun ? "c-gold" : "c-dim" });
+        var adef = alist[ai2];
+        var aun = !!RL.Achievements.unlocked[adef.id];
+        // locked rows show how far you are: progress/goal, straight from the
+        // achievement module's own progress()
+        A.push({
+          t: (aun ? "[x] " : "[ ] ") + t(adef.nameKey) +
+            (aun ? "" : "  " + RL.Achievements.progressOf(state, adef.id) + "/" + adef.goal),
+          c: aun ? "c-gold" : "c-dim",
+        });
       }
       A.push({ t: "", c: "c-text" });
       A.push({

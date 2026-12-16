@@ -18,6 +18,12 @@ require("../js/i18n.js");
 require("../js/sound.js");
 require("../js/music.js");
 require("../js/data.js");
+require("../js/achievements/core.js");
+require("../js/achievements/firstkill.js");
+require("../js/achievements/unique.js");
+require("../js/achievements/ring5.js");
+require("../js/achievements/survive.js");
+require("../js/achievements/win.js");
 require("../js/world.js");
 require("../js/game.js");
 require("../js/save.js");
@@ -1417,6 +1423,26 @@ section("Dungeon arc");
   const inCrypt = stV.monsters.filter(m => !RL.MONSTERS[m.type].boss &&
     m.x >= crypt.x0 && m.x <= crypt.x1 && m.y >= crypt.y0 && m.y <= crypt.y1);
   check("crypt stays shallow", inCrypt.every(m => RL.MONSTERS[m.type].minTier <= 2));
+}
+
+// ---------------------------------------------------------------- achievement engine
+section("Achievement engine");
+{
+  // one module per achievement, ids matching the i18n keys
+  check("achievement modules registered", RL.Achievements.list.length === 5);
+  check("ids match i18n keys",
+    ["firstkill", "unique", "ring5", "survive", "win"].every(
+      id => !!RL.Achievements.byId[id] && !!RL.t("achv." + id)));
+
+  // evaluation is automatic: the action that meets a condition unlocks it
+  RL.Achievements.unlocked = {}; // isolate from earlier sections' unlocks
+  const st = RL.Game.newGame("achv-engine", "warrior");
+  st.turn = RL.CFG.SURVIVE_TURNS - 1;
+  RL.Game.act(st, { type: "wait" });
+  check("evaluate unlocks on the qualifying action", RL.Achievements.unlocked.survive === true);
+  check("firstkill stays locked at zero kills", !RL.Achievements.unlocked.firstkill);
+  check("progress tracks the state",
+    RL.Achievements.progressOf(st, "survive") === Math.min(RL.CFG.SURVIVE_TURNS, st.turn));
 }
 
 // ---------------------------------------------------------------- save round trip

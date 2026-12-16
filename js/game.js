@@ -7,35 +7,8 @@
   var Game = (RL.Game = {});
 
   // ------------------------------------------------------------ achievements
-  /* Milestones + endless score live in localStorage keys of their own, so
-     permadeath (which clears only the save slot) never wipes them. Kept in
-     the DOM-free core so headless tests can drive it; ui/main read it. */
-  var ACHV_KEY = "curse-of-dragon-achv";
-  var SCORE_KEY = "curse-of-dragon-score";
-  RL.Achievements = {
-    unlocked: {},
-    score: 0,
-    load: function () {
-      try {
-        var a = localStorage.getItem(ACHV_KEY);
-        if (a) this.unlocked = JSON.parse(a);
-        var s = localStorage.getItem(SCORE_KEY);
-        if (s) this.score = JSON.parse(s);
-      } catch (e) { /* ignore */ }
-    },
-    unlock: function (name) {
-      if (this.unlocked[name]) return;
-      this.unlocked[name] = true;
-      try { localStorage.setItem(ACHV_KEY, JSON.stringify(this.unlocked)); } catch (e) { /* ignore */ }
-    },
-    count: function () { return Object.keys(this.unlocked).length; },
-    addScore: function (delta) {
-      this.score += delta;
-      try { localStorage.setItem(SCORE_KEY, JSON.stringify(this.score)); } catch (e) { /* ignore */ }
-    },
-    getScore: function () { return this.score; },
-  };
-  RL.Achievements.load();
+  /* Achievements live in js/achievements/ (one module per achievement plus
+     the engine in core.js); the turn loop evaluates them after every action. */
 
   function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
   function cheb(x1, y1, x2, y2) { return Math.max(Math.abs(x1 - x2), Math.abs(y1 - y2)); }
@@ -54,8 +27,6 @@
   // ---------------------------------------------------------------- logging
   /* Sound effects: no-op when sound.js is not loaded (headless tests). */
   function sfx(name) { if (RL.Sound) RL.Sound.play(name); }
-  /* Achievement triggers: no-op when the browser module isn't loaded. */
-  function achv(name) { if (RL.Achievements) RL.Achievements.unlock(name); }
 
   Game.log = function (state, text, cls) {
     state.msgs.push({ t: text, c: cls || "info" });
@@ -1007,7 +978,7 @@
     Game.log(state, lead ? RL.t("log.killLead", { lead: RL.t(lead), m: name, x: mob.xp })
         : RL.t("log.kill", { m: name, x: mob.xp }), "kill");
     state.player.kills++;
-    if (state.player.kills === 1) achv("firstkill");
+
     removeMonster(state, mob);
     // elites sometimes carry a dungeon key
     if (mob.elite && state.rng.chance(0.3)) {
@@ -1138,14 +1109,13 @@
         state.items.splice(i, 1);
         state.player.amuletTaken = true;
         state.player.victory = true;
-        achv("win");
         sfx("victory");
         Game.log(state, RL.t("log.amulet"), "lvl");
         state._victoryMoment = true;
       } else {
         state.items.splice(i, 1);
         Game.addToInv(state, it);
-        if (it.uid) achv("unique");
+
         sfx("pickup");
         Game.log(state, RL.t("log.pickup", { name: itemName(it) }), "loot");
         tryAutoEquip(state, it);
@@ -1999,8 +1969,7 @@
     // crossing into ring 3 starts the hunt (once per world)
     if (!state.hunterSpawned && Game.ringAt(state, p.x, p.y) >= 3) spawnHunter(state);
     // milestone achievements
-    if (Game.ringAt(state, p.x, p.y) >= 5) achv("ring5");
-    if (state.turn >= CFG.SURVIVE_TURNS) achv("survive");
+
     // night activity: creatures spawn at nightfall, dissolve at dawn
     updateNightSpawns(state);
     var d = Game.derived(state);
@@ -2034,6 +2003,8 @@
     else if (action.type === "cast") acted = doCast(state, action.spell);
     else if (action.type === "ability") acted = doAbility(state, action.ability);
     if (acted && !state.over) endTurn(state);
+    // the achievement engine evaluates its registered conditions after each action
+    RL.Achievements.evaluate(state);
     return acted;
   };
 })();

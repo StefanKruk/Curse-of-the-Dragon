@@ -294,6 +294,11 @@ pre {
 .wx-rain { filter: saturate(0.7) brightness(0.85); }
 .wx-snow { filter: saturate(0.55) brightness(1.18); }
 
+/* time-of-day accents */
+.c-dawn { color: #e8b88a; }
+.c-dusk { color: #d98e5f; }
+.c-night { color: #7f9cf5; }
+
 /* status effect pips */
 .c-poison { color: #7ec850; }
 .c-burn   { color: #e07b39; }

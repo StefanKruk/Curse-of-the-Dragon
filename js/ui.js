@@ -397,6 +397,13 @@
     var C = [];
 
     C.push({ t: t(cls.name) + "   " + t("st.level") + " " + p.level, c: "c-player" });
+    // time of day, so shop hours (smith shut at night) are planable
+    var phaseIdxS = RL.Game.phase(state);
+    var phaseNameS = ["dawn", "day", "dusk", "night"][phaseIdxS];
+    C.push({
+      t: t("phase.label") + ": " + t("phase." + phaseNameS),
+      c: phaseIdxS === 3 ? "c-night" : phaseIdxS === 2 ? "c-dusk" : phaseIdxS === 0 ? "c-dawn" : "c-gold",
+    });
     C.push({ segs: barSegs(t("st.xp"), p.xp, need, 12, "c-xpbar") });
     C.push({ segs: barSegs(t("st.hp"), p.hp, d.maxHp, 12, p.hp <= d.maxHp * 0.3 ? "c-hpbar-low" : "c-hpbar") });
     if (d.maxMana > 0) {
@@ -526,18 +533,25 @@
     var seg1 = "== " + t("game.title") + " ==   " + t("top.seed") + ": " + state.seed + "   ";
     var seg3 = "   " + t("top.ring") + " " + ring + "   " + t("top.turn") + " " + state.turn +
       "   " + t(cls.name) + " Lv" + p.level + " == ";
+    // time of day rides in the top bar right after the region so narrow-window
+    // truncation (which cuts the tail) always keeps it visible
+    var phaseIdx = RL.Game.phase(state);
+    var phaseName = ["dawn", "day", "dusk", "night"][phaseIdx];
+    var phaseSeg = t("phase." + phaseName);
+    var phaseCls = phaseIdx === 3 ? "c-night" : phaseIdx === 2 ? "c-dusk"
+      : phaseIdx === 0 ? "c-dawn" : "c-gold";
     // audio state rides in the top bar: always visible, never clipped.
-    // Placed before seg3 so narrow-window truncation cuts ring/turn first.
     var soundOn = !RL.Sound.muted();
     var musicOn = RL.Music.enabled();
     var audioSound = "[m] " + (soundOn ? t("menu.on") : t("menu.off"));
     var audioMusic = "[x] " + (musicOn ? t("menu.on") : t("menu.off"));
-    var plain = seg1 + region + "   " + audioSound + "   " + audioMusic + seg3;
+    var plain = seg1 + region + "   " + phaseSeg + "   " + audioSound + "   " + audioMusic + seg3;
     var segs;
     if (plain.length <= totalW) {
       segs = [
         [seg1, "c-topbar"],
         [region, bio.cls],
+        ["   " + phaseSeg, phaseCls],
         ["   " + audioSound, soundOn ? "c-gold" : "c-dim"],
         ["   " + audioMusic, musicOn ? "c-gold" : "c-dim"],
         [seg3, "c-topbar"],

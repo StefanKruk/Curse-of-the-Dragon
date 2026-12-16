@@ -1455,6 +1455,7 @@ section("i18n coverage for gear & materials");
     "inn.brew", "inn.brewhint", "log.brewshort", "log.brewed", "log.lever",
     "log.plate", "log.trap", "journal.quests", "journal.questsdone",
     "achv.line", "achv.titleline", "item.speed", "log.flurry",
+    "phase.label", "phase.dawn", "phase.day", "phase.dusk", "phase.night",
   ];
   const saved = RL.lang;
   const missing = [];

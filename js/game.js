@@ -6,6 +6,37 @@
   var World = RL.World;
   var Game = (RL.Game = {});
 
+  // ------------------------------------------------------------ achievements
+  /* Milestones + endless score live in localStorage keys of their own, so
+     permadeath (which clears only the save slot) never wipes them. Kept in
+     the DOM-free core so headless tests can drive it; ui/main read it. */
+  var ACHV_KEY = "curse-of-dragon-achv";
+  var SCORE_KEY = "curse-of-dragon-score";
+  RL.Achievements = {
+    unlocked: {},
+    score: 0,
+    load: function () {
+      try {
+        var a = localStorage.getItem(ACHV_KEY);
+        if (a) this.unlocked = JSON.parse(a);
+        var s = localStorage.getItem(SCORE_KEY);
+        if (s) this.score = JSON.parse(s);
+      } catch (e) { /* ignore */ }
+    },
+    unlock: function (name) {
+      if (this.unlocked[name]) return;
+      this.unlocked[name] = true;
+      try { localStorage.setItem(ACHV_KEY, JSON.stringify(this.unlocked)); } catch (e) { /* ignore */ }
+    },
+    count: function () { return Object.keys(this.unlocked).length; },
+    addScore: function (delta) {
+      this.score += delta;
+      try { localStorage.setItem(SCORE_KEY, JSON.stringify(this.score)); } catch (e) { /* ignore */ }
+    },
+    getScore: function () { return this.score; },
+  };
+  RL.Achievements.load();
+
   function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
   function cheb(x1, y1, x2, y2) { return Math.max(Math.abs(x1 - x2), Math.abs(y1 - y2)); }
 
@@ -23,6 +54,8 @@
   // ---------------------------------------------------------------- logging
   /* Sound effects: no-op when sound.js is not loaded (headless tests). */
   function sfx(name) { if (RL.Sound) RL.Sound.play(name); }
+  /* Achievement triggers: no-op when the browser module isn't loaded. */
+  function achv(name) { if (RL.Achievements) RL.Achievements.unlock(name); }
 
   Game.log = function (state, text, cls) {
     state.msgs.push({ t: text, c: cls || "info" });
@@ -39,6 +72,8 @@
       seed: String(seedStr),
       turn: 0,
       nextId: 1,
+      slainBosses: [],
+      quests: [],
       rng: RL.makeRng(seedStr + "::game"),
       player: {
         cls: clsKey, x: gen.towns[0].x, y: gen.towns[0].y,
@@ -50,6 +85,8 @@
         armor: { kind: "armor", name: cls.armor.name, def: cls.armor.def },
         head: null, hands: null, feet: null,
         inv: [],
+        quests: [],
+        questsDone: [],
         amuletTaken: false, victory: false,
       },
       map: {
@@ -62,6 +99,7 @@
         buildings: gen.buildings,
       },
       dungeons: gen.dungeons || [],
+      puzzles: gen.puzzles || [],
       openedDoors: [],
       monsters: [],
       items: [],
@@ -77,6 +115,7 @@
       state.nodes.push({ id: state.nextId++, x: gn.x, y: gn.y, kind: gn.kind, ready: true, respawnAt: 0 });
     }
     populateWorld(state);
+    assignQuests(state);
     // always start at the city gate, not the middle of the square
     var gate = findGate(state, state.map.towns[0]);
     if (gate) {
@@ -114,6 +153,13 @@
     }
     return first;
   }
+
+  /* Turn-derived day/night phase and weather: pure functions of the turn
+     counter, never stored in state or the save.
+     phase: 0 dawn, 1 day, 2 dusk, 3 night. weather: 0 clear, 1 rain, 2 snow. */
+  Game.phase = function (state) { return Math.floor(state.turn / CFG.PHASE_LEN) % 4; };
+  Game.isNight = function (state) { return Game.phase(state) === 3; };
+  Game.weather = function (state) { return Math.floor(state.turn / CFG.WEATHER_LEN) % 3; };
 
   Game.ringAt = function (state, x, y) {
     var t = state.map.towns[0];
@@ -200,6 +246,7 @@
       hp: s.hp, maxHp: s.hp, dmg: s.dmg, xp: s.xp,
       evd: def.evd, aggro: false, phase: rng.int(2),
       elite: !!elite,
+      hunter: !!def.hunter,
     };
     state.monsters.push(m);
     return m;
@@ -281,6 +328,7 @@
     var bossSpots = [
       { type: "bonelord", ring: 2 },
       { type: "voidmaw", ring: 4 },
+      { type: "dragon", ring: CFG.RING_MAX },
     ];
     for (i = 0; i < bossSpots.length; i++) {
       var bpos = null;
@@ -432,7 +480,11 @@
     var base = RL.WEAPON_BASE[baseIdx];
     var min = 1 + tier + rng.int(2);
     var max = min + 2 + tier + rng.int(2);
-    return { kind: "weapon", name: RL.WEAPON_PREFIX[tier] + " " + base.name, dmg: [min, max], tier: tier };
+    // attack speed: fast weapons occasionally strike twice (see playerAttack)
+    var speed = 0;
+    if (rng.chance(0.15 + 0.05 * tier)) speed = 1;
+    if (speed === 1 && rng.chance(0.25)) speed = 2;
+    return { kind: "weapon", name: RL.WEAPON_PREFIX[tier] + " " + base.name, dmg: [min, max], tier: tier, speed: speed };
   }
   function armorItem(rng, ring) {
     var maxTier = RL.ARMOR_PREFIX.length - 1;
@@ -471,43 +523,53 @@
     return null;
   }
 
+  /* Stock is randomized for variety but every price comes from the item's
+     own stats / the fixed ITEM_VALUE table, so variety never breaks balance. */
+  function randomScroll(rng) {
+    var sid = RL.SCROLL_TYPES[rng.int(RL.SCROLL_TYPES.length)].id;
+    return { kind: "scroll", sid: sid, nameKey: "item.scroll." + sid, price: RL.ITEM_VALUE[sid] };
+  }
   function merchantStock(rng, tier) {
     var stock = [];
-    for (var i = 0; i < 2; i++) {
-      var p = potionItem(rng);
-      if (p.ptype !== "heal") { p = { kind: "potion", ptype: "heal", nameKey: "item.heal" }; }
-      p.price = RL.ITEM_VALUE.heal;
-      stock.push(p);
+    var heals = 1 + rng.int(2);
+    for (var i = 0; i < heals; i++) {
+      stock.push({ kind: "potion", ptype: "heal", nameKey: "item.heal", price: RL.ITEM_VALUE.heal });
     }
-    var mp = { kind: "potion", ptype: "mana", nameKey: "item.mana", price: RL.ITEM_VALUE.mana };
-    stock.push(mp);
-    stock.push({ kind: "scroll", sid: "mapping", nameKey: "item.scroll.mapping", price: RL.ITEM_VALUE.mapping });
-    stock.push({ kind: "scroll", sid: "teleport", nameKey: "item.scroll.teleport", price: RL.ITEM_VALUE.teleport });
-    var ar = armorItem(rng, 0);
-    ar.price = Game.itemValue(ar);
-    stock.push(ar);
+    if (rng.chance(0.7)) stock.push({ kind: "potion", ptype: "mana", nameKey: "item.mana", price: RL.ITEM_VALUE.mana });
+    if (rng.chance(0.45)) stock.push({ kind: "potion", ptype: "boon", nameKey: "item.boon", price: RL.ITEM_VALUE.boon });
+    var nScroll = 1 + rng.int(2);
+    for (var s = 0; s < nScroll; s++) stock.push(randomScroll(rng));
+    if (rng.chance(0.8)) {
+      var g = rng.chance(0.5)
+        ? armorItem(rng, tier)
+        : gearItem(rng, tier, RL.GEAR_SLOTS[rng.int(RL.GEAR_SLOTS.length)]);
+      g.price = Game.itemValue(g);
+      stock.push(g);
+    }
     return stock;
   }
   function smithStock(rng, tier) {
     var stock = [];
-    for (var i = 0; i < 3; i++) stock.push(priceItem(rng, "weapon", tier));
-    stock.push(priceItem(rng, "armor", tier));
-    stock.push(priceItem(rng, "armor", Math.max(0, tier - 1)));
-    // slot gear: one piece per wear slot
-    stock.push(priceItem(rng, "gear", tier, "head"));
-    stock.push(priceItem(rng, "gear", tier, "hands"));
-    stock.push(priceItem(rng, "gear", tier, "feet"));
+    var nWeap = 2 + rng.int(2);
+    for (var i = 0; i < nWeap; i++) stock.push(priceItem(rng, "weapon", tier));
+    var nArmor = 1 + rng.int(2);
+    for (var a = 0; a < nArmor; a++) {
+      stock.push(priceItem(rng, "armor", Math.max(0, tier - (a % 2))));
+    }
+    for (var gi = 0; gi < RL.GEAR_SLOTS.length; gi++) {
+      if (rng.chance(0.7)) stock.push(priceItem(rng, "gear", tier, RL.GEAR_SLOTS[gi]));
+    }
     return stock;
   }
   function wizardStock(rng, tier) {
-    return [
-      { kind: "potion", ptype: "mana", nameKey: "item.mana", price: RL.ITEM_VALUE.mana },
-      { kind: "potion", ptype: "boon", nameKey: "item.boon", price: RL.ITEM_VALUE.boon },
-      { kind: "scroll", sid: "fireball", nameKey: "item.scroll.fireball", price: RL.ITEM_VALUE.fireball },
-      { kind: "scroll", sid: "teleport", nameKey: "item.scroll.teleport", price: RL.ITEM_VALUE.teleport },
-      { kind: "key", nameKey: "item.key", price: 90 },
-      priceItem(rng, "weapon", tier),
-    ];
+    var stock = [];
+    stock.push({ kind: "potion", ptype: "mana", nameKey: "item.mana", price: RL.ITEM_VALUE.mana });
+    if (rng.chance(0.6)) stock.push({ kind: "potion", ptype: "boon", nameKey: "item.boon", price: RL.ITEM_VALUE.boon });
+    var nS = 1 + rng.int(2);
+    for (var s = 0; s < nS; s++) stock.push(randomScroll(rng));
+    stock.push({ kind: "key", nameKey: "item.key", price: 90 });
+    if (rng.chance(0.7)) stock.push(priceItem(rng, "weapon", tier));
+    return stock;
   }
 
   Game.itemValue = function (item) {
@@ -582,6 +644,11 @@
     if (!it) return false;
     if (it.kind === "key") {
       // shops do not buy keys back - they gate dungeons
+      Game.log(state, RL.t("log.nosellkey"), "dim");
+      return false;
+    }
+    if (it.kind === "sigil") {
+      // dragon sigils are quest items the seal consumes, not merchandise
       Game.log(state, RL.t("log.nosellkey"), "dim");
       return false;
     }
@@ -796,6 +863,39 @@
     return true;
   };
 
+  /* Alchemy: brew a recipe at the inn. Consumes materials only (no gold);
+     refuses and consumes nothing when short on any material. */
+  Game.brew = function (state, recipeIdx) {
+    var rec = RL.RECIPES[recipeIdx];
+    if (!rec) return false;
+    var p = state.player;
+    for (var mat in rec.cost) {
+      if (Game.countMat(state, mat) < rec.cost[mat]) {
+        sfx("denied");
+        Game.log(state, RL.t("log.brewshort", {
+          mat: RL.t(RL.MATERIALS[mat].nameKey), need: rec.cost[mat],
+        }), "dim");
+        return false;
+      }
+    }
+    for (var mat2 in rec.cost) {
+      var need = rec.cost[mat2];
+      for (var i = p.inv.length - 1; i >= 0 && need > 0; i--) {
+        var it = p.inv[i];
+        if (it.kind === "material" && it.mat === mat2) {
+          var take = Math.min(need, it.count || 1);
+          it.count = (it.count || 1) - take;
+          need -= take;
+          if (it.count <= 0) p.inv.splice(i, 1);
+        }
+      }
+    }
+    p.inv.push({ kind: "potion", ptype: rec.out, nameKey: "item." + rec.out });
+    sfx("heal");
+    Game.log(state, RL.t("log.brewed", { potion: RL.t("item." + rec.out) }), "good");
+    return true;
+  };
+
   // ---------------------------------------------------------------- derived stats
   Game.derived = function (state) {
     var p = state.player, cls = RL.CLASSES[p.cls];
@@ -816,6 +916,12 @@
     var worn = [p.armor, p.head, p.hands, p.feet];
     for (var wi = 0; wi < worn.length; wi++) {
       if (worn[wi]) def += worn[wi].def + (worn[wi].plus || 0);
+    }
+    // bone-shield and other buff statuses add flat defense
+    var pst = p.statuses || [];
+    for (var bsi = 0; bsi < pst.length; bsi++) {
+      var bsdef = RL.STATUS[pst[bsi].id];
+      if (bsdef && bsdef.kind === "buff") def += bsdef.power;
     }
     var dodge = clamp(0.05 + p.dex * 0.01 + cls.dodgeBonus, 0, 0.45);
     var crit = clamp(0.04 + p.dex * 0.006 + (p.cls === "rogue" ? 0.05 : 0), 0, 0.4);
@@ -887,11 +993,32 @@
     Game.log(state, lead ? RL.t("log.killLead", { lead: RL.t(lead), m: name, x: mob.xp })
         : RL.t("log.kill", { m: name, x: mob.xp }), "kill");
     state.player.kills++;
+    if (state.player.kills === 1) achv("firstkill");
     removeMonster(state, mob);
     // elites sometimes carry a dungeon key
     if (mob.elite && state.rng.chance(0.3)) {
       dropItem(state, { kind: "key", nameKey: "item.key" }, mob.x, mob.y);
       Game.log(state, RL.t("log.keydrop"), "loot");
+    }
+    // each arc boss carries exactly one dragon sigil
+    if (mob.type === "bonelord" || mob.type === "voidmaw" || mob.type === "dragon") {
+      dropItem(state, { kind: "sigil", nameKey: "item.sigil." + mob.type }, mob.x, mob.y);
+    }
+    // tied enemies drop their unique once (derived drop-state guards reloads)
+    dropTiedUnique(state, mob);
+    // remember slain boss sites for the journal waypoints
+    if (RL.MONSTERS[mob.type] && RL.MONSTERS[mob.type].boss) {
+      state.slainBosses = state.slainBosses || [];
+      state.slainBosses.push({ type: mob.type, x: mob.x, y: mob.y });
+    }
+    // kill-quest progress on matching kills at/above the quest ring
+    for (var qi2 = 0; qi2 < state.quests.length; qi2++) {
+      var q2 = state.quests[qi2];
+      if (q2.type !== "kill" || q2.mob !== mob.type) continue;
+      if (Game.ringAt(state, mob.x, mob.y) < q2.ring) continue;
+      for (var pi = 0; pi < state.player.quests.length; pi++) {
+        if (state.player.quests[pi].qid === q2.qid) state.player.quests[pi].progress++;
+      }
     }
     Game.gainXp(state, mob.xp);
   }
@@ -988,15 +1115,23 @@
         Game.log(state, RL.t("log.pickgold", { n: amt }), "loot");
         state.items.splice(i, 1);
       } else if (it.kind === "amulet") {
+        // the shrine seal only opens for a bearer of three dragon sigils
+        var haveSigils = Game.countSigils(state);
+        if (haveSigils < RL.SIGIL_COUNT) {
+          Game.log(state, RL.t("log.sealed", { need: RL.SIGIL_COUNT, have: haveSigils }), "dim");
+          continue; // the amulet stays on the altar
+        }
         state.items.splice(i, 1);
         state.player.amuletTaken = true;
         state.player.victory = true;
+        achv("win");
         sfx("victory");
         Game.log(state, RL.t("log.amulet"), "lvl");
         state._victoryMoment = true;
       } else {
         state.items.splice(i, 1);
         Game.addToInv(state, it);
+        if (it.uid) achv("unique");
         sfx("pickup");
         Game.log(state, RL.t("log.pickup", { name: itemName(it) }), "loot");
         tryAutoEquip(state, it);
@@ -1092,7 +1227,10 @@
           m.hp -= dmg;
           m.aggro = true;
           if (m.hp <= 0) killMonster(state, m, "lead.fireballs");
-          else Game.log(state, RL.t("log.mobburn", { m: Game.monsterName(m), d: dmg }), "hit");
+          else {
+            Game.addStatus(state, m, "burn");
+            Game.log(state, RL.t("log.mobburn", { m: Game.monsterName(m), d: dmg }), "hit");
+          }
         }
       }
       consumeOne(state, invIndex);
@@ -1122,6 +1260,23 @@
       sfx(crit ? "crit" : "hit");
       Game.log(state, crit ? RL.t("log.critHit", { m: Game.monsterName(mob), d: dmg })
         : RL.t("log.hit", { m: Game.monsterName(mob), d: dmg }), "hit");
+      // big foes wind easily: melee can stun ogres and trolls
+      if ((mob.type === "ogre" || mob.type === "troll") && rng.chance(0.2)) {
+        Game.addStatus(state, mob, "stun");
+      }
+    }
+    // fast weapons sometimes strike twice (attack speed)
+    var wspd = state.player.weapon ? (state.player.weapon.speed || 0) : 0;
+    if (wspd > 0 && mob.hp > 0 && rng.chance(wspd * 0.12)) {
+      var fdmg = rng.range(d.melee[0], d.melee[1]);
+      mob.hp -= fdmg;
+      if (mob.hp <= 0) {
+        sfx("kill");
+        killMonster(state, mob, "lead.slay");
+      } else {
+        sfx("hit");
+        Game.log(state, RL.t("log.flurry", { m: Game.monsterName(mob), d: fdmg }), "hit");
+      }
     }
   }
 
@@ -1189,7 +1344,10 @@
       best.aggro = true;
       sfx(best.hp <= 0 ? "kill" : "cast");
       if (best.hp <= 0) killMonster(state, best, "lead.firebolt");
-      else Game.log(state, RL.t("log.firebolt", { m: Game.monsterName(best), d: fdmg }), "spell");
+      else {
+        Game.addStatus(state, best, "burn");
+        Game.log(state, RL.t("log.firebolt", { m: Game.monsterName(best), d: fdmg }), "spell");
+      }
       return true;
     }
     return false;
@@ -1241,7 +1399,11 @@
       p.cds = p.cds || {};
       p.cds.slam = state.turn + ab.cd;
       if (foe.hp <= 0) { sfx("kill"); killMonster(state, foe, "lead.slam"); }
-      else { sfx("crit"); Game.log(state, RL.t("log.slam", { m: Game.monsterName(foe), d: sdmg }), "spell"); }
+      else {
+        sfx("crit");
+        if (state.rng.chance(0.35)) Game.addStatus(state, foe, "bleed");
+        Game.log(state, RL.t("log.slam", { m: Game.monsterName(foe), d: sdmg }), "spell");
+      }
       return true;
     }
 
@@ -1268,7 +1430,11 @@
       p.cds = p.cds || {};
       p.cds.backstab = state.turn + ab.cd;
       if (tgt.hp <= 0) { sfx("kill"); killMonster(state, tgt, "lead.backstab"); }
-      else { sfx("crit"); Game.log(state, RL.t("log.backstab", { m: Game.monsterName(tgt), d: bdmg }), "spell"); }
+      else {
+        sfx("crit");
+        if (state.rng.chance(0.35)) Game.addStatus(state, tgt, "bleed");
+        Game.log(state, RL.t("log.backstab", { m: Game.monsterName(tgt), d: bdmg }), "spell");
+      }
       return true;
     }
 
@@ -1291,6 +1457,36 @@
       Game.log(state, RL.t("log.vanish", { n: cleared }), "spell");
       return true;
     }
+
+    if (abilityId === "drain") {
+      var dfoe = adjacentFoe(state);
+      if (!dfoe) {
+        Game.log(state, RL.t("log.noslam"), "dim");
+        return false;
+      }
+      var ddmg = rng.range(d.melee[0], d.melee[1]);
+      dfoe.hp -= ddmg;
+      dfoe.aggro = true;
+      var dheal = Math.max(1, Math.floor(ddmg / 2));
+      p.hp = Math.min(Game.derived(state).maxHp, p.hp + dheal);
+      p.cds = p.cds || {};
+      p.cds.drain = state.turn + ab.cd;
+      if (dfoe.hp <= 0) { sfx("kill"); killMonster(state, dfoe); }
+      else {
+        sfx("crit");
+        Game.log(state, RL.t("log.drain", { m: Game.monsterName(dfoe), d: ddmg, h: dheal }), "spell");
+      }
+      return true;
+    }
+
+    if (abilityId === "boneshield") {
+      Game.addStatus(state, p, "bone");
+      p.cds = p.cds || {};
+      p.cds.boneshield = state.turn + ab.cd;
+      sfx("heal");
+      Game.log(state, RL.t("log.boneshield"), "good");
+      return true;
+    }
     return false;
   }
   Game.doAbility = doAbility;
@@ -1307,6 +1503,8 @@
     p.hp -= dmg;
     sfx("hurt");
     Game.log(state, RL.t("log.mobhit", { m: Game.monsterName(m), d: dmg }), "hurt");
+    // serpent bites fester: poison the player on hit
+    if (m.type === "serpent" && rng.chance(0.4)) Game.addStatus(state, p, "poison");
     if (p.hp <= 0) {
       p.hp = 0;
       state.over = true;
@@ -1396,11 +1594,22 @@
     for (var i = 0; i < state.monsters.length; i++) {
       var m = state.monsters[i];
       if (m.hp <= 0) continue;
+      if (Game.hasStatus(m, "stun")) continue; // a stunned monster idles
       var def = RL.MONSTERS[m.type];
       if (def.slow && (state.turn + m.phase) % 2 !== 0) continue;
 
       var dist = cheb(m.x, m.y, p.x, p.y);
-      var sees = !playerSafe && dist <= 12 && World.losClear(state.map, m.x, m.y, p.x, p.y);
+      // the hunter ignores wandering and tracks map-wide; towns still shelter
+      if (m.hunter) {
+        m.aggro = true;
+        if (playerSafe) continue; // waits outside the walls
+        if (dist === 1) { monsterAttack(state, m); continue; }
+        stepToward(state, m, p.x, p.y);
+        continue;
+      }
+      // night sharpens monster detection
+      var seeRange = 12 + (Game.isNight(state) ? CFG.NIGHT_AGGRO : 0);
+      var sees = !playerSafe && dist <= seeRange && World.losClear(state.map, m.x, m.y, p.x, p.y);
       if (sees) m.aggro = true;
 
       if (!m.aggro) {
@@ -1415,9 +1624,199 @@
     }
   }
 
+  // ---------------------------------------------------------------- statuses
+  /* Status effects live on the entity (monster or player) so they serialize
+     with it automatically. DoTs tick each end-turn; stun blocks a monster's
+     action (never applied to the player); buffs modify derived stats.
+     Re-applying refreshes turns, never stacks copies. */
+  Game.addStatus = function (state, ent, id) {
+    var def = RL.STATUS[id];
+    if (!def) return false;
+    ent.statuses = ent.statuses || [];
+    for (var i = 0; i < ent.statuses.length; i++) {
+      if (ent.statuses[i].id === id) {
+        ent.statuses[i].turns = Math.max(ent.statuses[i].turns, def.turns);
+        return true;
+      }
+    }
+    if (ent.statuses.length >= RL.STATUS_CAP) return false;
+    ent.statuses.push({ id: id, turns: def.turns, power: def.power || 0 });
+    return true;
+  };
+
+  Game.hasStatus = function (ent, id) {
+    var s = ent.statuses || [];
+    for (var i = 0; i < s.length; i++) if (s[i].id === id) return true;
+    return false;
+  };
+
+  function tickStatuses(state, ent, isPlayer) {
+    if (!ent.statuses || !ent.statuses.length) return;
+    for (var i = ent.statuses.length - 1; i >= 0; i--) {
+      var st = ent.statuses[i];
+      var def = RL.STATUS[st.id];
+      if (def && def.kind === "dot") {
+        ent.hp -= st.power;
+        Game.log(state, isPlayer
+          ? RL.t("log.statusTickYou", { status: RL.t(def.nameKey), d: st.power })
+          : RL.t("log.statusTick", { status: RL.t(def.nameKey), d: st.power }), "hurt");
+      }
+      st.turns--;
+      if (st.turns <= 0) ent.statuses.splice(i, 1);
+    }
+    if (isPlayer && ent.hp <= 0) {
+      ent.hp = 0; // clamp even if the run was already over from a monster hit
+      if (!state.over) {
+        state.over = true;
+        sfx("death");
+        Game.log(state, RL.t("log.died"), "death");
+      }
+    }
+  }
+
+  /* Dragon sigils carried in the pack (the shrine seal counts these). */
+  Game.countSigils = function (state) {
+    var n = 0;
+    for (var i = 0; i < state.player.inv.length; i++) {
+      if (state.player.inv[i].kind === "sigil") n++;
+    }
+    return n;
+  };
+
+  /* Unique drop-state is derived, never stored: search world items, the pack
+     and worn gear for the uid so a reload can never double-drop, and shops
+     (which never generate uniques) can't hand them out twice. */
+  Game.uniquePresent = function (state, uid) {
+    var worn = [state.player.weapon, state.player.armor, state.player.head,
+      state.player.hands, state.player.feet];
+    var pools = [state.items, state.player.inv];
+    for (var w = 0; w < worn.length; w++) if (worn[w]) pools.push([worn[w]]);
+    for (var p = 0; p < pools.length; p++) {
+      for (var i = 0; i < pools[p].length; i++) {
+        if (pools[p][i] && pools[p][i].uid === uid) return true;
+      }
+    }
+    return false;
+  };
+
+  function dropTiedUnique(state, mob) {
+    var list = RL.UNIQUES || [];
+    for (var u = 0; u < list.length; u++) {
+      var un = list[u];
+      var tied = un.tie === "hunter" ? !!mob.hunter : mob.type === un.tie;
+      if (!tied || Game.uniquePresent(state, un.id)) continue;
+      var copy = {};
+      for (var k in un) copy[k] = un[k];
+      delete copy.tie;
+      copy.uid = un.id;
+      if (un.dmg) copy.dmg = un.dmg.slice();
+      dropItem(state, copy, mob.x, mob.y);
+    }
+  }
+
+  /* The hunt: spawned once, the first time the player crosses ring 3, away
+     from them; it never respawns (hunterSpawned is one-way). */
+  function spawnHunter(state) {
+    var p = state.player;
+    for (var tries = 0; tries < 300; tries++) {
+      var t = randomWildTile(state, state.rng, CFG.TOWN_SAFE + 2);
+      if (!t) return;
+      if (cheb(t.x, t.y, p.x, p.y) < 15) continue; // spawn away from the player
+      var m = makeMonster(state, state.rng, "hunter", t.x, t.y, 4, false);
+      m.aggro = true; // the hunt begins immediately
+      state.hunterSpawned = true;
+      Game.log(state, RL.t("log.huntspawn"), "hurt");
+      return;
+    }
+  }
+
+  // ---------------------------------------------------------------- quests
+  /* One quest per town, assigned deterministically on a dedicated RNG stream
+     so existing world/entity streams never shift. Progress lives on the
+     player; turn-in consumes materials and pays the reward once. */
+  function assignQuests(state) {
+    var qrng = RL.makeRng(state.seed + "::quests");
+    var pool = RL.QUEST_POOL;
+    var towns = state.map.towns;
+    for (var t = 0; t < towns.length; t++) {
+      var giver = null;
+      for (var i = 0; i < state.npcs.length; i++) {
+        if (state.npcs[i].kind === "villager" && state.npcs[i].town === t) { giver = state.npcs[i]; break; }
+      }
+      if (!giver) continue;
+      var def = pool[qrng.int(pool.length)];
+      state.quests.push({
+        qid: "q" + t, type: def.type, mat: def.mat, mob: def.mob, ring: def.ring,
+        n: def.n, gold: def.gold, key: !!def.key, giverId: giver.id,
+      });
+    }
+  }
+
+  function questText(state, q) {
+    if (q.type === "fetch") {
+      return RL.t("quest.fetch", { n: q.n, mat: RL.t(RL.MATERIALS[q.mat].nameKey) });
+    }
+    return RL.t("quest.kill", { n: q.n, mob: RL.t(RL.MONSTERS[q.mob].name), ring: q.ring });
+  }
+  function questProgress(state, q, active) {
+    if (q.type === "fetch") return Math.min(Game.countMat(state, q.mat), q.n);
+    return Math.min(active.progress, q.n);
+  }
+  function questComplete(state, q, active) {
+    return questProgress(state, q, active) >= q.n;
+  }
+  Game.questText = questText;
+  Game.questProgress = questProgress;
+  Game.questComplete = questComplete;
+
+  function handleQuestTalk(state, q) {
+    var p = state.player;
+    var active = null, done = false, i;
+    for (i = 0; i < p.quests.length; i++) if (p.quests[i].qid === q.qid) active = p.quests[i];
+    for (i = 0; i < p.questsDone.length; i++) if (p.questsDone[i] === q.qid) done = true;
+    if (done) { Game.log(state, RL.t("quest.done"), "dim"); return; }
+    if (!active) {
+      p.quests.push({ qid: q.qid, progress: 0 });
+      Game.log(state, RL.t("quest.offer", { text: questText(state, q) }), "npc");
+      return;
+    }
+    if (!questComplete(state, q, active)) {
+      Game.log(state, RL.t("quest.progress", {
+        text: questText(state, q), have: questProgress(state, q, active), need: q.n,
+      }), "dim");
+      return;
+    }
+    // turn in: consume fetch materials, pay gold/key, mark done once
+    if (q.type === "fetch") {
+      var need = q.n;
+      for (var mi = p.inv.length - 1; mi >= 0 && need > 0; mi--) {
+        var it = p.inv[mi];
+        if (it.kind === "material" && it.mat === q.mat) {
+          var take = Math.min(need, it.count || 1);
+          it.count = (it.count || 1) - take;
+          need -= take;
+          if (it.count <= 0) p.inv.splice(mi, 1);
+        }
+      }
+    }
+    p.gold += q.gold;
+    if (q.key) p.inv.push({ kind: "key", nameKey: "item.key" });
+    for (var ai = 0; ai < p.quests.length; ai++) {
+      if (p.quests[ai].qid === q.qid) { p.quests.splice(ai, 1); break; }
+    }
+    p.questsDone.push(q.qid);
+    sfx("gold");
+    Game.log(state, RL.t("quest.reward", { gold: q.gold }), "loot");
+  }
+
   // ---------------------------------------------------------------- talk / shops
   function talkTo(state, npc) {
     if (npc.kind === "villager") {
+      var quest = null;
+      for (var qi = 0; qi < state.quests.length; qi++) {
+        if (state.quests[qi].giverId === npc.id) { quest = state.quests[qi]; break; }
+      }
+      if (quest) { handleQuestTalk(state, quest); return; }
       Game.log(state, RL.t("log.villager", { name: RL.t(npc.name),
           line: RL.t("vil." + state.rng.int(RL.VILLAGER_LINES.length)) }), "npc");
       return;
@@ -1425,6 +1824,11 @@
     if (npc.kind === "inn") {
       state._pendingShop = { type: "inn", npc: npc };
       Game.log(state, RL.t("log.npcinn"), "npc");
+      return;
+    }
+    // smith and merchant shut at dark; the inn and wizard never close
+    if (Game.isNight(state) && (npc.kind === "smith" || npc.kind === "merchant")) {
+      Game.log(state, RL.t("log.shopclosed", { who: RL.t("log." + npc.kind) }), "dim");
       return;
     }
     // find this npc's shop
@@ -1440,6 +1844,35 @@
   Game.talkTo = talkTo;
 
   // ---------------------------------------------------------------- turn engine
+  /* Dungeon puzzle helpers. The used-state of a lever/plate is the linked
+     door's passability, so no extra flag is needed. */
+  function openDungeonDoor(state, d) {
+    var dg = (state.dungeons || [])[d];
+    if (!dg) return;
+    var di = World.idx(dg.doorX, dg.doorY);
+    if (state.map.biome[di] !== 15) return; // already open
+    state.map.biome[di] = 14;
+    state.map.pass[di] = 1;
+    if (state.openedDoors.indexOf(d) === -1) state.openedDoors.push(d);
+    sfx("equip");
+  }
+  function puzzleAt(state, x, y) {
+    var ps = state.puzzles || [];
+    for (var i = 0; i < ps.length; i++) if (ps[i].x === x && ps[i].y === y) return ps[i];
+    return null;
+  }
+  function randomExploredTile(state) {
+    for (var t = 0; t < 300; t++) {
+      var x = state.rng.range(2, CFG.MAP_W - 3);
+      var y = state.rng.range(2, CFG.MAP_H - 3);
+      if (!state.map.explored[World.idx(x, y)]) continue;
+      if (!World.passAt(state.map, x, y)) continue;
+      if (monsterAt(state, x, y)) continue;
+      return { x: x, y: y };
+    }
+    return null;
+  }
+
   function doMove(state, dx, dy) {
     var p = state.player;
     var nx = p.x + dx, ny = p.y + dy;
@@ -1473,9 +1906,29 @@
       Game.log(state, RL.t("log.dooropen"), "npc");
       return true; // the turn goes into turning the key
     }
+    // a lever is a solid fixture: bumping it pulls and opens the door (free)
+    var leverPz = puzzleAt(state, nx, ny);
+    if (leverPz && leverPz.type === "lever") {
+      openDungeonDoor(state, leverPz.d);
+      Game.log(state, RL.t("log.lever"), "npc");
+      return false;
+    }
     if (!World.passAt(state.map, nx, ny)) return false; // solid terrain: free
     var wasTown = Game.inTown(state, p.x, p.y);
     p.x = nx; p.y = ny;
+    // stepped-tile puzzles: a plate opens the door, a trap relocates you
+    var stepPz = puzzleAt(state, nx, ny);
+    if (stepPz && stepPz.type === "plate") {
+      openDungeonDoor(state, stepPz.d);
+      Game.log(state, RL.t("log.plate"), "npc");
+    } else if (stepPz && stepPz.type === "trap") {
+      var tp = randomExploredTile(state);
+      if (tp) {
+        p.x = tp.x; p.y = tp.y;
+        sfx("cast");
+        Game.log(state, RL.t("log.trap"), "hurt");
+      }
+    }
     var nowTown = Game.inTown(state, nx, ny);
     if (nowTown && nowTown !== wasTown) {
       Game.log(state, RL.t("log.entertown", { town: nowTown.name }), "npc");
@@ -1503,15 +1956,30 @@
       var nd = state.nodes[ni];
       if (!nd.ready && state.turn >= nd.respawnAt) nd.ready = true;
     }
+    // crossing into ring 3 starts the hunt (once per world)
+    if (!state.hunterSpawned && Game.ringAt(state, p.x, p.y) >= 3) spawnHunter(state);
+    // milestone achievements
+    if (Game.ringAt(state, p.x, p.y) >= 5) achv("ring5");
+    if (state.turn >= CFG.SURVIVE_TURNS) achv("survive");
     var d = Game.derived(state);
     var hpEvery = p.vit >= 15 ? 10 : 16;
     if (state.turn % hpEvery === 0 && p.hp < d.maxHp) p.hp++;
     if (d.maxMana > 0 && state.turn % 3 === 0 && p.mana < d.maxMana) p.mana++;
     monsterTurns(state);
-    if (!state.over) {
-      npcTurns(state);
-      World.computeFov(state.map, p.x, p.y);
+    // status ticks AFTER monsters have acted: a stun blocks the response
+    // first, then DoTs tick and decrement (fixed order: monsters, then player)
+    var monSnap = state.monsters.slice();
+    for (var stI = 0; stI < monSnap.length; stI++) {
+      var mstat = monSnap[stI];
+      if (mstat.hp <= 0) continue;
+      tickStatuses(state, mstat, false);
+      if (mstat.hp <= 0) killMonster(state, mstat); // a DoT finishing blow
     }
+    tickStatuses(state, p, true);
+    if (state.over) return;
+    npcTurns(state);
+    // at night the lanterns burn lower: tighter field of view
+    World.computeFov(state.map, p.x, p.y, Game.isNight(state) ? CFG.NIGHT_FOV : undefined);
   }
 
   /* Player actions: {type:"move",dx,dy} | {type:"wait"} | {type:"cast",spell}

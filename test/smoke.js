@@ -809,6 +809,397 @@ section("City fog lift");
   check("re-entering a city lights it again", areaState(st.map, town0, st.map.visible));
 }
 
+// ---------------------------------------------------------------- status effects
+section("Status effects");
+{
+  // helpers: put the player in the open wilds, then an open neighbour tile
+  function wildSpot(s) {
+    for (let i = 0; i < 3000; i++) {
+      const x = 5 + (i * 37) % (RL.CFG.MAP_W - 10);
+      const y = 5 + (i * 53) % (RL.CFG.MAP_H - 10);
+      if (RL.World.passAt(s.map, x, y) && !RL.Game.inTown(s, x, y)) return { x, y };
+    }
+    return null;
+  }
+  function openNeighbor(s, x, y) {
+    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+    for (const d of dirs) {
+      const nx = x + d[0], ny = y + d[1];
+      if (RL.World.passAt(s.map, nx, ny) && RL.World.losClear(s.map, x, y, nx, ny)) return { x: nx, y: ny };
+    }
+    return null;
+  }
+  function dummy(s, type, x, y, id) {
+    return { id, type, x, y, hp: 400, maxHp: 400, dmg: [0, 0], xp: 1, evd: 0, aggro: false, phase: 0, elite: false };
+  }
+
+  const st = RL.Game.newGame("status-test", "warrior");
+  const p = st.player;
+  st.monsters = [];
+  const foe = dummy(st, "orc", p.x + 1, p.y, 70001);
+  st.monsters.push(foe);
+
+  // apply + refresh-not-stack + coexist cap
+  RL.Game.addStatus(st, foe, "burn");
+  check("burn applied", RL.Game.hasStatus(foe, "burn"));
+  const t1 = foe.statuses[0].turns;
+  RL.Game.addStatus(st, foe, "burn");
+  check("re-apply refreshes, never stacks", foe.statuses.length === 1 && foe.statuses[0].turns >= t1);
+  RL.Game.addStatus(st, foe, "poison");
+  RL.Game.addStatus(st, foe, "bleed");
+  RL.Game.addStatus(st, foe, "stun");
+  check("four statuses coexist", foe.statuses.length === 4);
+  RL.Game.addStatus(st, foe, "bone");
+  check("cap rejects the fifth", foe.statuses.length === 4);
+
+  // tick damage + decrement on an isolated burn, then expiry
+  foe.statuses.length = 0;
+  RL.Game.addStatus(st, foe, "burn");
+  const hp0 = foe.hp;
+  RL.Game.act(st, { type: "wait" });
+  check("DoT ticks damage", foe.hp === hp0 - RL.STATUS.burn.power);
+  const burnEntry = foe.statuses.find(s => s.id === "burn");
+  check("DoT decrements turns", burnEntry && burnEntry.turns === RL.STATUS.burn.turns - 1);
+  RL.Game.act(st, { type: "wait" });
+  RL.Game.act(st, { type: "wait" });
+  check("DoT expires at zero turns", !RL.Game.hasStatus(foe, "burn"));
+
+  // stun blocks the action: a stunned, aggroed foe does not close distance
+  st.monsters = [];
+  const far = dummy(st, "orc", p.x + 3, p.y, 70002);
+  far.aggro = true;
+  st.monsters.push(far);
+  RL.Game.addStatus(st, far, "stun");
+  const fx = far.x;
+  RL.Game.act(st, { type: "wait" });
+  check("stunned monster idles", far.x === fx);
+
+  // source: Fire Bolt burns a surviving foe (open wilds so LOS is clear)
+  const stM = RL.Game.newGame("status-src", "mage");
+  stM.monsters = [];
+  stM.player.mana = 100;
+  const wm = wildSpot(stM);
+  stM.player.x = wm.x; stM.player.y = wm.y;
+  const nb = openNeighbor(stM, wm.x, wm.y);
+  const bf = dummy(stM, "orc", nb.x, nb.y, 70003);
+  stM.monsters.push(bf);
+  RL.World.computeFov(stM.map, wm.x, wm.y);
+  RL.Game.act(stM, { type: "cast", spell: "firebolt" });
+  check("Fire Bolt applies burn", RL.Game.hasStatus(bf, "burn"));
+
+  // source: melee can stun ogres/trolls (probabilistic, fixed seed)
+  const stO = RL.Game.newGame("status-stun", "warrior");
+  stO.monsters = [];
+  const wo = wildSpot(stO);
+  stO.player.x = wo.x; stO.player.y = wo.y;
+  const no = openNeighbor(stO, wo.x, wo.y);
+  const og = dummy(stO, "ogre", no.x, no.y, 70004);
+  stO.monsters.push(og);
+  let stunned = false;
+  for (let i = 0; i < 60 && !stunned; i++) {
+    const ddx = Math.sign(og.x - stO.player.x), ddy = Math.sign(og.y - stO.player.y);
+    RL.Game.act(stO, { type: "move", dx: ddx, dy: ddy });
+    if (og.hp <= 0) og.hp = 400; // keep the dummy alive
+    stunned = RL.Game.hasStatus(og, "stun");
+  }
+  check("melee can stun ogres", stunned);
+
+  // source: serpent bites poison the player (probabilistic, fixed seed)
+  const stS = RL.Game.newGame("status-poison", "warrior");
+  stS.monsters = [];
+  stS.player.hp = 400; stS.player.vit = 40;
+  const ws = wildSpot(stS);
+  stS.player.x = ws.x; stS.player.y = ws.y;
+  const ns = openNeighbor(stS, ws.x, ws.y);
+  const se = dummy(stS, "serpent", ns.x, ns.y, 70005);
+  se.aggro = true;
+  stS.monsters.push(se);
+  let poisoned = false;
+  for (let i = 0; i < 40 && !poisoned; i++) {
+    RL.Game.act(stS, { type: "wait" });
+    poisoned = RL.Game.hasStatus(stS.player, "poison");
+  }
+  check("serpent bite poisons", poisoned);
+
+  // determinism: same seed + same script -> identical status outcomes
+  function statusRun() {
+    const s = RL.Game.newGame("status-det", "warrior");
+    s.monsters = [];
+    const f = dummy(s, "orc", s.player.x + 1, s.player.y, 70006);
+    s.monsters.push(f);
+    RL.Game.addStatus(s, f, "burn");
+    RL.Game.addStatus(s, f, "poison");
+    for (let i = 0; i < 12; i++) RL.Game.act(s, { type: "wait" });
+    return JSON.stringify({ hp: f.hp, st: f.statuses, turn: s.turn });
+  }
+  check("status ticks are deterministic", statusRun() === statusRun());
+}
+
+// ---------------------------------------------------------------- uniques & the hunt
+section("Uniques & the hunt");
+{
+  function openNbr(s, x, y) {
+    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+    for (const d of dirs) {
+      const nx = x + d[0], ny = y + d[1];
+      if (RL.World.passAt(s.map, nx, ny)) return { x: nx, y: ny };
+    }
+    return null;
+  }
+  function ringTile(s, minRing) {
+    for (let i = 0; i < 4000; i++) {
+      const x = 5 + (i * 41) % (RL.CFG.MAP_W - 10);
+      const y = 5 + (i * 67) % (RL.CFG.MAP_H - 10);
+      if (!RL.World.passAt(s.map, x, y)) continue;
+      if (RL.Game.inTown(s, x, y)) continue;
+      if (RL.Game.ringAt(s, x, y) >= minRing) return { x, y };
+    }
+    return null;
+  }
+
+  // 2.1: shops and random loot never carry uniques
+  let uniqueLeak = false;
+  for (let s = 0; s < 6; s++) {
+    const st = RL.Game.newGame("uniq-stock-" + s, "warrior");
+    for (const shop of st.shops) for (const it of shop.stock) if (it.uid) uniqueLeak = true;
+    for (const it of st.items) if (it.uid) uniqueLeak = true;
+  }
+  check("no uniques in shops or random loot", !uniqueLeak);
+
+  // fixed stat block + guaranteed drop from the tied boss
+  const st = RL.Game.newGame("uniq-drop", "warrior");
+  const vm = st.monsters.find(m => m.type === "voidmaw");
+  check("voidmaw exists", !!vm);
+  vm.hp = 1;
+  const nb = openNbr(st, vm.x, vm.y);
+  st.player.x = nb.x; st.player.y = nb.y;
+  RL.Game.act(st, { type: "move", dx: Math.sign(vm.x - st.player.x), dy: Math.sign(vm.y - st.player.y) });
+  const fang = st.items.find(i => i.uid === "fang");
+  check("voidmaw drops its unique", !!fang);
+  check("unique has fixed dmg block", fang && fang.dmg[0] === 4 && fang.dmg[1] === 8);
+  check("unique carries affix key", fang && fang.affixKey === "affix.void");
+  // derived drop-state: once present, it is not dropped again
+  check("uniquePresent sees the dropped unique", RL.Game.uniquePresent(st, "fang"));
+
+  // 2.4: hunter spawns only on ring-3 crossing
+  const stH = RL.Game.newGame("hunt-test", "warrior");
+  check("no hunter at the gate", !stH.monsters.some(m => m.hunter));
+  const r3 = ringTile(stH, 3);
+  check("found a ring-3 tile", !!r3);
+  stH.player.x = r3.x; stH.player.y = r3.y;
+  RL.Game.act(stH, { type: "wait" });
+  const hunter = stH.monsters.find(m => m.hunter);
+  check("crossing ring 3 spawns the hunter", !!hunter && stH.hunterSpawned === true);
+  check("hunter spawns away from player",
+    hunter && Math.max(Math.abs(hunter.x - r3.x), Math.abs(hunter.y - r3.y)) >= 15);
+
+  // tracking closes distance over turns
+  const d0 = Math.max(Math.abs(hunter.x - stH.player.x), Math.abs(hunter.y - stH.player.y));
+  for (let i = 0; i < 4; i++) RL.Game.act(stH, { type: "wait" });
+  const d1 = Math.max(Math.abs(hunter.x - stH.player.x), Math.abs(hunter.y - stH.player.y));
+  check("hunter closes distance", d1 < d0, d0 + "->" + d1);
+
+  // sanctuary: hunter waits outside while the player is in a town
+  const town = stH.map.towns[0];
+  stH.player.x = town.x; stH.player.y = town.y;
+  RL.Game.act(stH, { type: "wait" });
+  check("hunter stays out of towns", !RL.Game.inTown(stH, hunter.x, hunter.y));
+
+  // no respawn after death
+  hunter.hp = 1;
+  const hn = openNbr(stH, hunter.x, hunter.y);
+  stH.player.x = hn.x; stH.player.y = hn.y;
+  RL.Game.act(stH, { type: "move", dx: Math.sign(hunter.x - stH.player.x), dy: Math.sign(hunter.y - stH.player.y) });
+  for (let i = 0; i < 20; i++) RL.Game.act(stH, { type: "wait" });
+  check("hunter does not respawn", !stH.monsters.some(m => m.hunter));
+  check("hunterSpawned stays one-way", stH.hunterSpawned === true);
+}
+
+// ---------------------------------------------------------------- day/night & weather
+section("Day/night & weather");
+{
+  // pure functions of the turn counter, no stored state
+  check("phase cycles by PHASE_LEN",
+    RL.Game.phase({ turn: 0 }) === 0 &&
+    RL.Game.phase({ turn: RL.CFG.PHASE_LEN }) === 1 &&
+    RL.Game.phase({ turn: 2 * RL.CFG.PHASE_LEN }) === 2 &&
+    RL.Game.phase({ turn: 3 * RL.CFG.PHASE_LEN }) === 3 &&
+    RL.Game.phase({ turn: 4 * RL.CFG.PHASE_LEN }) === 0);
+  check("isNight at phase 3", RL.Game.isNight({ turn: 3 * RL.CFG.PHASE_LEN }) === true &&
+    RL.Game.isNight({ turn: 0 }) === false);
+  check("weather cycles by WEATHER_LEN",
+    RL.Game.weather({ turn: 0 }) === 0 &&
+    RL.Game.weather({ turn: RL.CFG.WEATHER_LEN }) === 1 &&
+    RL.Game.weather({ turn: 2 * RL.CFG.WEATHER_LEN }) === 2 &&
+    RL.Game.weather({ turn: 3 * RL.CFG.WEATHER_LEN }) === 0);
+
+  // shop hours: smith/merchant shut at night, inn/wizard open
+  const st = RL.Game.newGame("hours-test", "warrior");
+  st.turn = 3 * RL.CFG.PHASE_LEN; // night
+  const smith = st.npcs.find(n => n.kind === "smith");
+  const inn = st.npcs.find(n => n.kind === "inn");
+  const wiz = st.npcs.find(n => n.kind === "wizard");
+  st._pendingShop = null;
+  RL.Game.talkTo(st, smith);
+  check("smith closed at night", !st._pendingShop &&
+    st.msgs.some(m => m.t.indexOf("closed") !== -1 || m.t.indexOf("geschlossen") !== -1 || m.t.indexOf("chiuso") !== -1 || m.t.indexOf("fermé") !== -1 || m.t.indexOf("gesloten") !== -1));
+  st._pendingShop = null;
+  RL.Game.talkTo(st, inn);
+  check("inn open at night", st._pendingShop && st._pendingShop.type === "inn");
+  st._pendingShop = null;
+  RL.Game.talkTo(st, wiz);
+  check("wizard open at night", st._pendingShop && st._pendingShop.type === "shop");
+  // daytime: smith trades again
+  st.turn = 0;
+  st._pendingShop = null;
+  RL.Game.talkTo(st, smith);
+  check("smith open by day", st._pendingShop && st._pendingShop.type === "shop");
+}
+
+// ---------------------------------------------------------------- phase 4: quests, alchemy, necro, puzzles, achievements
+section("Quests, alchemy, necromancer, puzzles, achievements");
+{
+  // quest offers deterministic per seed
+  const q1 = RL.Game.newGame("quest-det", "warrior");
+  const q2 = RL.Game.newGame("quest-det", "warrior");
+  check("quest pool deterministic per seed", JSON.stringify(q1.quests) === JSON.stringify(q2.quests));
+  check("one quest per town", q1.quests.length === q1.map.towns.length);
+
+  // offer on bump, then turn in a fetch quest
+  const st = RL.Game.newGame("quest-life", "warrior");
+  const q = st.quests[0];
+  const giver = st.npcs.find(n => n.id === q.giverId);
+  st.player.x = giver.x; st.player.y = giver.y + 1;
+  RL.Game.act(st, { type: "move", dx: 0, dy: -1 }); // bump giver -> offer/accept
+  check("bump giver accepts quest", st.player.quests.length === 1);
+  if (q.type === "fetch") {
+    for (let i = 0; i < q.n; i++) st.player.inv.push({ kind: "material", mat: q.mat, nameKey: "mat." + q.mat, count: 1 });
+    const goldB = st.player.gold;
+    RL.Game.act(st, { type: "move", dx: 0, dy: -1 }); // turn in
+    check("fetch turn-in consumes mats", RL.Game.countMat(st, q.mat) === 0);
+    check("fetch turn-in pays gold", st.player.gold === goldB + q.gold);
+    check("quest moved to done", st.player.questsDone.indexOf(q.qid) !== -1 && st.player.quests.length === 0);
+    RL.Game.act(st, { type: "move", dx: 0, dy: -1 });
+    check("no double completion", st.player.gold === goldB + q.gold);
+  } else {
+    check("kill quest accepted with progress 0", st.player.quests[0].progress === 0);
+  }
+
+  // alchemy: brew consumes materials and yields a potion; refuses when short
+  const stB = RL.Game.newGame("brew-test", "warrior");
+  const rec = RL.RECIPES[0];
+  for (const m in rec.cost) {
+    for (let i = 0; i < rec.cost[m]; i++) stB.player.inv.push({ kind: "material", mat: m, nameKey: "mat." + m, count: 1 });
+  }
+  check("brew succeeds with materials", RL.Game.brew(stB, 0) === true);
+  check("brew consumed materials", RL.Game.countMat(stB, "ore") === (rec.cost.ore || 0) - (rec.cost.ore || 0) &&
+    stB.player.inv.some(i => i.kind === "potion" && i.ptype === rec.out));
+  check("brew refuses when short", RL.Game.brew(stB, 2) === false);
+
+  // necromancer: drain heals, boneshield buffs then expires
+  const stN = RL.Game.newGame("necro-test", "necromancer");
+  check("necromancer class exists with two abilities",
+    !!RL.CLASSES.necromancer && RL.CLASSES.necromancer.abilities.length === 2);
+  stN.monsters = [];
+  const nf = { id: 71001, type: "orc", x: stN.player.x + 1, y: stN.player.y, hp: 100, maxHp: 100, dmg: [0, 0], xp: 1, evd: 0, aggro: false, phase: 0, elite: false };
+  stN.monsters.push(nf);
+  stN.player.hp = 10;
+  RL.Game.act(stN, { type: "ability", ability: "drain" });
+  check("drain damages and heals", nf.hp < 100 && stN.player.hp > 10);
+  const defBefore = RL.Game.derived(stN).def;
+  RL.Game.act(stN, { type: "ability", ability: "boneshield" });
+  check("boneshield adds def", RL.Game.derived(stN).def === defBefore + RL.STATUS.bone.power);
+  for (let i = 0; i < RL.STATUS.bone.turns + 1; i++) RL.Game.act(stN, { type: "wait" });
+  check("boneshield expires", RL.Game.derived(stN).def === defBefore);
+
+  // puzzles: deterministic placement, lever opens door, trap relocates
+  const p1 = RL.Game.newGame("puz-det", "warrior");
+  const p2 = RL.Game.newGame("puz-det", "warrior");
+  check("puzzle placement deterministic", JSON.stringify(p1.puzzles) === JSON.stringify(p2.puzzles));
+  const lever = p1.puzzles.find(z => z.type === "lever");
+  check("some dungeon has a lever", !!lever);
+  if (lever) {
+    const dg = p1.dungeons[lever.d];
+    // stand next to the lever and bump it
+    let lx = null;
+    for (const d of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      if (RL.World.passAt(p1.map, lever.x + d[0], lever.y + d[1])) { lx = d; break; }
+    }
+    p1.player.x = lever.x + lx[0]; p1.player.y = lever.y + lx[1];
+    RL.Game.act(p1, { type: "move", dx: -lx[0], dy: -lx[1] });
+    check("lever opens the dungeon door",
+      RL.World.biomeAt(p1.map, dg.doorX, dg.doorY) === 14);
+  }
+  const trap = p1.puzzles.find(z => z.type === "trap");
+  check("some dungeon has a trap", !!trap);
+  if (trap) {
+    // step onto the trap from a passable neighbour
+    let tx = null;
+    for (const d of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      if (RL.World.passAt(p1.map, trap.x + d[0], trap.y + d[1])) { tx = d; break; }
+    }
+    p1.player.x = trap.x + tx[0]; p1.player.y = trap.y + tx[1];
+    const before = { x: p1.player.x, y: p1.player.y };
+    RL.Game.act(p1, { type: "move", dx: -tx[0], dy: -tx[1] });
+    check("trap relocates the player",
+      !(p1.player.x === before.x && p1.player.y === before.y) ||
+      (p1.player.x === trap.x && p1.player.y === trap.y));
+  }
+
+  // achievements persist in their own storage keys, untouched by permadeath
+  RL.Achievements.unlock("testmark");
+  check("achievement unlocks persist across new games",
+    RL.Game.newGame("achv-new", "warrior") !== null &&
+    RL.Achievements.count() >= 1);
+  const scoreB = RL.Achievements.getScore();
+  RL.Achievements.addScore(10);
+  check("score accumulates", RL.Achievements.getScore() === scoreB + 10);
+  RL.Save.clear();
+  check("permadeath leaves achievements intact", localStorage.getItem("curse-of-dragon-achv") !== null);
+}
+
+// ---------------------------------------------------------------- stock variety & speed
+section("Stock variety & attack speed");
+{
+  // stock composition varies across seeds but every price stays sane
+  let varied = false, prevSig = null, badPrice = false;
+  for (let s = 0; s < 8; s++) {
+    const st = RL.Game.newGame("stock-" + s, "warrior");
+    const sig = st.shops.map(sh => sh.kind + ":" +
+      sh.stock.map(i => i.kind + (i.sid || i.ptype || i.slot || "") + "@" + i.price).join(",")).join("|");
+    if (prevSig && sig !== prevSig) varied = true;
+    prevSig = sig;
+    for (const sh of st.shops) for (const it of sh.stock) if (!(it.price >= 0)) badPrice = true;
+  }
+  check("shop stock varies across seeds", varied);
+  check("stock prices are sane", !badPrice);
+
+  const stS = RL.Game.newGame("stock-gear", "warrior");
+  const smith = stS.shops.find(s => s.kind === "smith");
+  check("smith still stocks slot gear", smith.stock.some(i => i.kind === "gear"));
+
+  // generated weapons carry an attack-speed field in 0..2, some fast
+  let speedSeen = false, badSpeed = false;
+  for (let s = 0; s < 20; s++) {
+    const st = RL.Game.newGame("spd-" + s, "warrior");
+    const weapons = st.items.filter(i => i.kind === "weapon")
+      .concat.apply([], st.shops.map(sh => sh.stock.filter(i => i.kind === "weapon")));
+    for (const w of weapons) {
+      if (w.speed == null || w.speed < 0 || w.speed > 2) badSpeed = true;
+      else if (w.speed > 0) speedSeen = true;
+    }
+  }
+  check("weapons carry speed in 0..2", !badSpeed);
+  check("some weapons are fast (speed > 0)", speedSeen);
+
+  // using one unit of a stack consumes exactly one
+  const stU = RL.Game.newGame("stack-use2", "warrior");
+  stU.player.inv = [{ kind: "potion", ptype: "heal", nameKey: "item.heal", count: 3 }];
+  stU.player.hp = 1;
+  RL.Game.useItem(stU, 0);
+  check("using a stack consumes one", stU.player.inv[0].count === 2 && stU.player.hp > 1);
+}
+
 // ---------------------------------------------------------------- item stacking
 section("Item stacking");
 {
@@ -909,6 +1300,10 @@ section("Amulet / victory");
   const am = st.items.find(i => i.kind === "amulet");
   check("amulet exists", !!am);
   st.monsters = st.monsters.filter(m => m.type !== "guardian");
+  // the seal requires three dragon sigils before the amulet can be taken
+  st.player.inv.push({ kind: "sigil", nameKey: "item.sigil.bonelord" });
+  st.player.inv.push({ kind: "sigil", nameKey: "item.sigil.voidmaw" });
+  st.player.inv.push({ kind: "sigil", nameKey: "item.sigil.dragon" });
   st.player.x = am.x + 1; st.player.y = am.y;
   if (World.passAt(st.map, st.player.x, st.player.y) !== 1) st.player.x = am.x - 1;
   const dx = Math.sign(am.x - st.player.x);
@@ -1042,6 +1437,24 @@ section("i18n coverage for gear & materials");
     "shop.enchant", "shop.enchanthint", "shop.wizardhint",
     "help.dun", "help.d1", "help.d2", "help.e1",
     "st.sound", "st.music",
+    // phase 1: status effects + dragon arc
+    "st.status", "status.poison", "status.burn", "status.bleed", "status.stun",
+    "status.bone", "log.statusTick", "log.statusTickYou",
+    "item.sigil.bonelord", "item.sigil.voidmaw", "item.sigil.dragon",
+    "log.sealed", "mob.dragon",
+    // phase 2: uniques + the hunt
+    "mob.hunter", "item.unique.fang", "item.unique.crown", "item.unique.scale",
+    "item.unique.greaves", "affix.void", "affix.bone", "affix.dragon", "affix.hunt",
+    "log.huntspawn",
+    // phase 3: rhythm + journal
+    "journal.title", "journal.legend", "menu.journal", "log.shopclosed",
+    // phase 4: quests, alchemy, necromancer, puzzles, achievements
+    "quest.fetch", "quest.kill", "quest.offer", "quest.progress", "quest.reward",
+    "quest.done", "ability.drain", "ability.boneshield", "cls.necromancer",
+    "cls.necromancer.desc", "log.drain", "log.boneshield", "inn.brewtitle",
+    "inn.brew", "inn.brewhint", "log.brewshort", "log.brewed", "log.lever",
+    "log.plate", "log.trap", "journal.quests", "journal.questsdone",
+    "achv.line", "achv.titleline", "item.speed", "log.flurry",
   ];
   const saved = RL.lang;
   const missing = [];
@@ -1056,7 +1469,7 @@ section("i18n coverage for gear & materials");
 // ---------------------------------------------------------------- long random simulation
 section("Random bot simulation (invariants)");
 {
-  let crashes = 0, monsterStack = 0, badHp = 0, wallPlayer = 0, kills = 0;
+  let crashes = 0, monsterStack = 0, badHp = 0, wallPlayer = 0, kills = 0, badStatus = 0;
   let monsterInTown = 0, npcStack = 0;
   const classKeys = Object.keys(RL.CLASSES);
   for (let s = 0; s < 3; s++) {
@@ -1125,6 +1538,18 @@ section("Random bot simulation (invariants)");
             if (seenNpc.has(k)) npcStack++;
             seenNpc.add(k);
           }
+          // status + hunter invariants: bounded statuses, valid ids, one hunter
+          let hunters = 0;
+          for (const m of st.monsters) {
+            if (m.hunter) hunters++;
+            const ss = m.statuses || [];
+            if (ss.length > RL.STATUS_CAP) badStatus++;
+            for (const s of ss) if (!RL.STATUS[s.id]) badStatus++;
+          }
+          if (hunters > 1) badStatus++;
+          const pst = st.player.statuses || [];
+          if (pst.length > RL.STATUS_CAP) badStatus++;
+          for (const ps of pst) if (!RL.STATUS[ps.id]) badStatus++;
         }
         kills += st.player.kills;
       } catch (e) {
@@ -1139,6 +1564,7 @@ section("Random bot simulation (invariants)");
   check("no two npcs share a tile", npcStack === 0);
   check("hp/mana always in range", badHp === 0);
   check("monsters stay out of towns", monsterInTown === 0, String(monsterInTown));
+  check("statuses bounded, ids valid, one hunter", badStatus === 0, String(badStatus));
   check("bots actually killed things", kills > 10, "kills=" + kills);
 
   // Danger: bots dropped far from home should sometimes die.

@@ -10,11 +10,11 @@
   var World = RL.World;
   var SAVE_KEY = "curse-of-dragon-save";
   var LEGACY_KEY = "seeded-deep-save-v2"; // pre-rename key, migrated once
-  var SAVE_VERSION = 4;
+  var SAVE_VERSION = 5;
 
   // v2/v3/v4 payloads are all accepted structurally; the mapW/mapH check
   // below is what actually rejects saves from a differently-sized world.
-  function versionOk(v) { return v === SAVE_VERSION || v === 3 || v === 2; }
+  function versionOk(v) { return v === SAVE_VERSION || v === 4 || v === 3 || v === 2; }
 
   /* Raw save payload: current key first, then the legacy key (migrating
      its content over and removing the old entry). */
@@ -47,6 +47,11 @@
     if (p.feet == null) p.feet = null;
     if (p.weapon && !p.weapon.kind) p.weapon.kind = "weapon";
     if (p.armor && !p.armor.kind) p.armor.kind = "armor";
+    // phase-4 optional fields default for older saves
+    if (p.quests == null) p.quests = [];
+    if (p.questsDone == null) p.questsDone = [];
+    if (p.statuses == null) p.statuses = [];
+    if (p.cds == null) p.cds = {};
     return p;
   }
 
@@ -125,6 +130,8 @@
       shops: state.shops,
       nodes: state.nodes || [],
       openedDoors: state.openedDoors || [],
+      hunterSpawned: state.hunterSpawned || false,
+      slainBosses: state.slainBosses || [],
       exploredB64: b64FromBytes(state.map.explored),
     });
   };
@@ -179,6 +186,8 @@
         },
         dungeons: gen.dungeons || [],
         openedDoors: data.openedDoors || [],
+        hunterSpawned: data.hunterSpawned || false,
+        slainBosses: data.slainBosses || [],
         monsters: data.monsters || [],
         items: data.items || [],
         npcs: data.npcs || [],

@@ -64,6 +64,72 @@
     el.game.classList.toggle("hidden", which !== "game");
   };
 
+  // ---------------------------------------------------------------- menu cursor
+  /* A tiny selectable-list abstraction shared by every overlay menu: a cursor
+     over N rows with W/S/arrow navigation and Enter/number picking, so menus
+     are never limited to the nine number keys. */
+  function mclamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+  RL.Menu = function (count, onPick) {
+    this.count = count || 0;
+    this.onPick = onPick || null;
+    this.cursor = 0;
+  };
+  RL.Menu.prototype.setCount = function (n) {
+    this.count = n || 0;
+    if (this.cursor > this.count - 1) this.cursor = Math.max(0, this.count - 1);
+  };
+  RL.Menu.prototype.move = function (d) {
+    if (this.count <= 0) return;
+    this.cursor = mclamp(this.cursor + d, 0, this.count - 1);
+  };
+  RL.Menu.prototype.pickAt = function (i) {
+    if (i >= 0 && i < this.count && this.onPick) this.onPick(i);
+  };
+  RL.Menu.prototype.pick = function () { this.pickAt(this.cursor); };
+
+  /* Get (or lazily create) the cursor menu for an overlay list, synced to the
+     current row count. Overlays call this to render + navigate their list. */
+  UI.menuFor = function (o, count) {
+    if (!o.data.menu) {
+      o.data.menu = new RL.Menu(count, function (i) { UI.pickOverlayItem(o, i); });
+    }
+    o.data.menu.setCount(count);
+    return o.data.menu;
+  };
+
+  /* One dispatcher for "act on list row i" across the list overlays, so the
+     menu class stays generic and main.js only handles navigation keys. */
+  UI.pickOverlayItem = function (o, i) {
+    var state = UI.state;
+    if (!state || !o || i < 0) return;
+    if (o.name === "inventory") {
+      if (i < state.player.inv.length) {
+        RL.Game.useItem(state, i);
+        o.data.cursor = mclamp(i, 0, Math.max(0, state.player.inv.length - 1));
+      }
+      RL.UI.renderAll(state);
+      return;
+    }
+    if (o.name === "inn") {
+      if (o.data.mode === "brew") {
+        if (i < RL.RECIPES.length) RL.Game.brew(state, i);
+      } else if (i === 0) {
+        RL.Game.innRest(state);
+      }
+      RL.UI.renderAll(state);
+      return;
+    }
+    if (o.name === "shop") {
+      var shop = o.data.shop;
+      if (o.data.mode === "sell") RL.Game.sellItem(state, shop, i);
+      else if (o.data.mode === "upgrade") RL.Game.doUpgrade(state, RL.Game.upgradable(state)[i]);
+      else if (o.data.mode === "enchant") RL.Game.doEnchant(state, RL.Game.enchantable(state)[i]);
+      else RL.Game.buyItem(state, shop, i);
+      RL.UI.renderAll(state);
+      return;
+    }
+  };
+
   // ---------------------------------------------------------------- helpers
   function esc(s) {
     return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -89,6 +155,10 @@
     return n;
   }
   function itemName(it) { return RL.Game.itemName(it); }
+
+  // unique gear: lore affix text beside the name, distinct colour
+  function isUnique(it) { return !!(it && it.uid); }
+  function uniqAffix(it) { return it && it.affixKey ? " " + t(it.affixKey) : ""; }
 
   /* "[Head]"-style type tag for wearables, so every listing says what the
      piece is. Empty string for non-wearables. */
@@ -191,6 +261,21 @@
     herb: { ch: "f", cls: "c-node-herb" },
   };
 
+  var PUZ_GLYPH = {
+    lever: { ch: "L", cls: "c-gold" },
+    plate: { ch: "P", cls: "c-stat" },
+    trap:  { ch: "Q", cls: "c-hpbar-low" },
+  };
+
+  // compact status pips: letter + remaining turns, colored per status
+  var STATUS_PIP = {
+    poison: { ch: "P", cls: "c-poison" },
+    burn:   { ch: "B", cls: "c-burn" },
+    bleed:  { ch: "L", cls: "c-bleed" },
+    stun:   { ch: "S", cls: "c-stun" },
+    bone:   { ch: "b", cls: "c-bone" },
+  };
+
   UI.renderMap = function (state) {
     var p = state.player, map = state.map;
     var ox = clamp(p.x - (CFG.VIEW_W >> 1), 0, CFG.MAP_W - CFG.VIEW_W);
@@ -216,6 +301,12 @@
       var nd = state.nodes[i];
       var nidx = World.idx(nd.x, nd.y);
       if (map.explored[nidx] || map.visible[nidx]) nodeGrid[nidx] = nd;
+    }
+    var puzzleGrid = {};
+    for (i = 0; i < (state.puzzles || []).length; i++) {
+      var pz = state.puzzles[i];
+      var pidx = World.idx(pz.x, pz.y);
+      if (map.explored[pidx] || map.visible[pidx]) puzzleGrid[pidx] = pz;
     }
 
     var rows = [];
@@ -252,6 +343,9 @@
           } else if (itemGrid[idx]) {
             cell = itemGlyph(itemGrid[idx]);
             if (!vis) cell.cls += " c-dimtile";
+          } else if (puzzleGrid[idx]) {
+            var pg2 = PUZ_GLYPH[puzzleGrid[idx].type] || PUZ_GLYPH.trap;
+            cell = { ch: pg2.ch, cls: vis ? pg2.cls : pg2.cls + " c-dimtile" };
           } else if (nodeGrid[idx]) {
             var ng = NODE_GLYPH[nodeGrid[idx].kind] || NODE_GLYPH.herb;
             cell = nodeGrid[idx].ready
@@ -403,6 +497,18 @@
           " [" + repeat("#", ffill) + repeat("-", 10 - ffill) + "] " + foe.hp + "/" + foe.maxHp,
         c: ffrac < 0.34 ? "c-hpbar-low" : "c-hpbar",
       });
+      // status pips beside the focused foe's HP readout (letter + turns left)
+      var fstat = foe.statuses || [];
+      if (fstat.length) {
+        var pipSegs = [[t("st.status") + ": ", "c-dim"]];
+        for (var pi = 0; pi < fstat.length; pi++) {
+          var pip = STATUS_PIP[fstat[pi].id];
+          if (!pip) continue;
+          if (pipSegs.length > 1) pipSegs.push([" ", "c-dim"]);
+          pipSegs.push([pip.ch + fstat[pi].turns, pip.cls]);
+        }
+        C.push({ segs: pipSegs });
+      }
     } else {
       C.push({ t: t("st.foe") + " " + t("st.nofoe"), c: "c-dim" });
     }
@@ -491,6 +597,12 @@
 
   UI.renderAll = function (state) {
     UI.state = state;
+    // weather tints the map palette and ducks the audio bed (rain only)
+    var wx = RL.Game.weather(state);
+    el.map.className = wx === 1 ? "wx-rain" : wx === 2 ? "wx-snow" : "";
+    var duck = wx === 1 ? 0.6 : 1;
+    if (RL.Sound) RL.Sound.setDuck(duck);
+    if (RL.Music) RL.Music.setDuck(duck);
     UI.renderTopbar(state);
     UI.renderMap(state);
     UI.renderStats(state);
@@ -523,6 +635,7 @@
     if (o.name === "inventory") {
       var C = [];
       var inv = state.player.inv;
+      var invMenu = UI.menuFor(o, inv.length);
       if (inv.length === 0) {
         C.push({ t: t("inv.empty"), c: "c-dim" });
         C.push({ t: t("inv.empty2"), c: "c-dim" });
@@ -530,11 +643,12 @@
       for (var i = 0; i < inv.length; i++) {
         var it = inv[i];
         var label = (i + 1) + ". " + itemName(it) +
-          ((it.count || 1) > 1 ? " ×" + it.count : "") + slotTag(it) + enchTag(it);
+          ((it.count || 1) > 1 ? " ×" + it.count : "") + slotTag(it) + enchTag(it) + uniqAffix(it);
         var extra = "";
         var itPlus = it.plus || 0;
         if (it.kind === "weapon") {
-          extra = " (" + (it.dmg[0] + itPlus) + "-" + (it.dmg[1] + itPlus) + " " + t("shop.dmg") + ")";
+          extra = " (" + (it.dmg[0] + itPlus) + "-" + (it.dmg[1] + itPlus) + " " + t("shop.dmg") +
+            (it.speed ? "  " + t("item.speed") + " " + it.speed : "") + ")";
           if (state.player.weapon) {
             var wp2 = state.player.weapon.plus || 0;
             extra += "  [" + t("shop.now") + ": " +
@@ -546,11 +660,12 @@
           if (nowWorn) extra += "  [" + t("shop.now") + ": " + (nowWorn.def + (nowWorn.plus || 0)) + "]";
         }
         extra += "   ~" + RL.Game.sellPrice(it) + "g";
-        var col = (it.kind === "weapon" || it.kind === "armor" || it.kind === "gear") ? "c-equip"
+        var col = isUnique(it) ? "c-unique"
+          : (it.kind === "weapon" || it.kind === "armor" || it.kind === "gear") ? "c-equip"
           : it.kind === "material" ? "c-stat"
           : it.kind === "potion" ? (it.ptype === "heal" ? "c-heal" : it.ptype === "mana" ? "c-mana" : "c-boon")
           : "c-scroll";
-        if (i === (o.data.cursor || 0)) {
+        if (i === invMenu.cursor) {
           C.push({ segs: [["> ", "c-points"], [label + extra, "c-points"]] });
         } else {
           C.push({ t: label + extra, c: col });
@@ -601,7 +716,8 @@
             : worn.def + " " + t("shop.def") + (worn.plus ? " +" + worn.plus : "");
           G.push({ segs: [
             [numSeg, "c-dim"], [nameSeg, "c-dim"],
-            [sd.icon + " " + worn.name + " (" + statTxt + ")", "c-equip"],
+            [sd.icon + " " + worn.name + uniqAffix(worn) + " (" + statTxt + ")",
+              isUnique(worn) ? "c-unique" : "c-equip"],
           ] });
         } else {
           G.push({ segs: [
@@ -634,38 +750,39 @@
       var S = [];
       S.push({ segs: [[t("shop.purse", { g: state.player.gold }), "c-gold"]] });
       S.push({ t: "", c: "c-text" });
+      // the cursor menu spans the WHOLE list, so every row is reachable
+      var enchList = o.data.mode === "enchant" ? RL.Game.enchantable(state) : null;
+      var upList = o.data.mode === "upgrade" ? RL.Game.upgradable(state) : null;
+      var sellList = o.data.mode === "sell" ? state.player.inv : null;
+      var shopListLen = enchList ? enchList.length
+        : upList ? upList.length
+        : sellList ? sellList.length : shop.stock.length;
+      var shopMenu = UI.menuFor(o, shopListLen);
+      var shopMark = function (i) { return i === shopMenu.cursor ? ">" : " "; };
       if (o.data.mode === "enchant") {
         shopTitle = t("shop.enchant");
-        var enchList = RL.Game.enchantable(state);
-        if (enchList.length === 0) S.push({ t: t("inv.empty"), c: "c-dim" });
-        var enchShown = Math.min(enchList.length, 9);
+        if (!enchList.length) S.push({ t: t("inv.empty"), c: "c-dim" });
         var enchCanPay = state.player.gold >= CFG.ENCH_GOLD &&
           RL.Game.countMat(state, "dust") >= CFG.ENCH_DUST;
-        for (var en = 0; en < enchShown; en++) {
+        for (var en = 0; en < enchList.length; en++) {
           var eent = enchList[en];
           S.push({
-            t: " " + (en + 1) + ". " + eent.item.name + " [" + t(eent.label) + "]   " +
+            t: shopMark(en) + (en + 1) + ". " + eent.item.name + " [" + t(eent.label) + "]   " +
               CFG.ENCH_GOLD + "g + " + CFG.ENCH_DUST + "× " + RL.t(RL.MATERIALS.dust.nameKey),
             c: enchCanPay ? "c-mana" : "c-dim",
           });
-        }
-        if (enchList.length > enchShown) {
-          S.push({ t: t("shop.moreitems", { n: enchList.length - enchShown }), c: "c-dim" });
         }
         S.push({ t: "", c: "c-text" });
         S.push({ t: t("shop.enchanthint"), c: "c-dim" });
       } else if (o.data.mode === "upgrade") {
         shopTitle = t("shop.upgrade");
-        var upList = RL.Game.upgradable(state);
-        if (upList.length === 0) S.push({ t: t("inv.empty"), c: "c-dim" });
-        // only the first 9 entries are selectable (number keys 1-9)
-        var upShown = Math.min(upList.length, 9);
-        for (var u = 0; u < upShown; u++) {
+        if (!upList.length) S.push({ t: t("inv.empty"), c: "c-dim" });
+        for (var u = 0; u < upList.length; u++) {
           var ent = upList[u];
           var eIt = ent.item;
           var ePlus = eIt.plus || 0;
           if (ePlus >= CFG.UPGRADE_MAX) {
-            S.push({ t: " " + (u + 1) + ". " + eIt.name + " +" + ePlus + "  [MAX]", c: "c-dim" });
+            S.push({ t: shopMark(u) + (u + 1) + ". " + eIt.name + " +" + ePlus + "  [MAX]", c: "c-dim" });
             continue;
           }
           var eCost = RL.Game.upgradeCost(eIt);
@@ -677,24 +794,20 @@
               " → " + (eIt.dmg[0] + ePlus + 1) + "-" + (eIt.dmg[1] + ePlus + 1)
             : t("shop.def") + " " + (eIt.def + ePlus) + " → " + (eIt.def + ePlus + 1);
           S.push({
-            t: " " + (u + 1) + ". " + eIt.name + enchTag(eIt) + " [" + t(ent.label) + "] " + gain +
+            t: shopMark(u) + (u + 1) + ". " + eIt.name + enchTag(eIt) + " [" + t(ent.label) + "] " + gain +
               "   " + eCost.mats + "× " + RL.t(RL.MATERIALS[eCost.mat].nameKey) + ", " + eCost.gold + "g",
             c: canDo ? "c-gold" : "c-dim",
           });
         }
-        if (upList.length > upShown) {
-          S.push({ t: t("shop.moreitems", { n: upList.length - upShown }), c: "c-dim" });
-        }
         S.push({ t: "", c: "c-text" });
         S.push({ t: t("shop.upgradehint"), c: "c-dim" });
       } else if (o.data.mode === "sell") {
-        var inv2 = state.player.inv;
-        if (inv2.length === 0) S.push({ t: t("shop.nosell"), c: "c-dim" });
-        for (var v2 = 0; v2 < inv2.length; v2++) {
+        if (sellList.length === 0) S.push({ t: t("shop.nosell"), c: "c-dim" });
+        for (var v2 = 0; v2 < sellList.length; v2++) {
           S.push({
-            t: " " + (v2 + 1) + ". " + itemName(inv2[v2]) +
-              ((inv2[v2].count || 1) > 1 ? " ×" + inv2[v2].count : "") + slotTag(inv2[v2]) +
-              "   ~" + RL.Game.sellPrice(inv2[v2]) + "g",
+            t: shopMark(v2) + (v2 + 1) + ". " + itemName(sellList[v2]) +
+              ((sellList[v2].count || 1) > 1 ? " ×" + sellList[v2].count : "") + slotTag(sellList[v2]) +
+              "   ~" + RL.Game.sellPrice(sellList[v2]) + "g",
             c: "c-heal",
           });
         }
@@ -707,7 +820,8 @@
           var afford = state.player.gold >= w.price;
           var wearable = w.kind === "weapon" || w.kind === "armor" || w.kind === "gear";
           var stat = "";
-          if (w.kind === "weapon") stat = " (" + w.dmg[0] + "-" + w.dmg[1] + " " + t("shop.dmg") + ")";
+          if (w.kind === "weapon") stat = " (" + w.dmg[0] + "-" + w.dmg[1] + " " + t("shop.dmg") +
+            (w.speed ? "  " + t("item.speed") + " " + w.speed : "") + ")";
           else if (w.kind === "armor" || w.kind === "gear") stat = " (" + w.def + " " + t("shop.def") + ")";
           var cmp = "";
           var cmpWith = w.kind === "gear" ? state.player[w.slot]
@@ -723,7 +837,7 @@
           var col2 = wearable ? "c-equip"
             : w.kind === "potion" ? (w.ptype === "heal" ? "c-heal" : w.ptype === "mana" ? "c-mana" : "c-boon")
             : "c-scroll";
-          S.push({ t: " " + (b + 1) + ". " + itemName(w) + slotTag(w) + stat + cmp + "   " + w.price + "g", c: afford ? col2 : "c-dim" });
+          S.push({ t: shopMark(b) + (b + 1) + ". " + itemName(w) + slotTag(w) + stat + cmp + "   " + w.price + "g", c: afford ? col2 : "c-dim" });
         }
         S.push({ t: "", c: "c-text" });
         S.push({ t: t("shop.buyhint"), c: "c-dim" });
@@ -740,14 +854,37 @@
     else if (o.name === "inn") {
       var npc = o.data.npc;
       var town2 = state.map.towns[npc.town];
-      var cost = 10 + state.player.level * 4 + RL.Game.ringAt(state, state.player.x, state.player.y) * 4;
       var I = [];
-      I.push({ t: t("inn.name", { town: town2.name }), c: "c-npc-inn" });
-      I.push({ t: "", c: "c-text" });
-      I.push({ t: t("inn.quote"), c: "c-dim" });
-      I.push({ t: "", c: "c-text" });
-      I.push({ t: t("inn.rest", { c: cost }), c: state.player.gold >= cost ? "c-gold" : "c-dim" });
-      I.push({ t: t("inn.leave"), c: "c-dim" });
+      var innMenu = UI.menuFor(o, o.data.mode === "brew" ? RL.RECIPES.length : 1);
+      if (o.data.mode === "brew") {
+        I.push({ t: t("inn.brewtitle", { town: town2.name }), c: "c-npc-inn" });
+        I.push({ t: "", c: "c-text" });
+        for (var ri = 0; ri < RL.RECIPES.length; ri++) {
+          var rec = RL.RECIPES[ri];
+          var canBrew = true;
+          for (var cm in rec.cost) {
+            if (RL.Game.countMat(state, cm) < rec.cost[cm]) canBrew = false;
+          }
+          var costTxt = [];
+          for (var cm2 in rec.cost) costTxt.push(rec.cost[cm2] + "× " + RL.t(RL.MATERIALS[cm2].nameKey));
+          I.push({
+            t: (ri === innMenu.cursor ? ">" : " ") + (ri + 1) + ". " + t("item." + rec.out) +
+              "  (" + costTxt.join(", ") + ")",
+            c: canBrew ? "c-heal" : "c-dim",
+          });
+        }
+        I.push({ t: "", c: "c-text" });
+        I.push({ t: t("inn.brewhint"), c: "c-dim" });
+      } else {
+        var cost = 10 + state.player.level * 4 + RL.Game.ringAt(state, state.player.x, state.player.y) * 4;
+        I.push({ t: t("inn.name", { town: town2.name }), c: "c-npc-inn" });
+        I.push({ t: "", c: "c-text" });
+        I.push({ t: t("inn.quote"), c: "c-dim" });
+        I.push({ t: "", c: "c-text" });
+        I.push({ t: (innMenu.cursor === 0 ? ">" : " ") + t("inn.rest", { c: cost }), c: state.player.gold >= cost ? "c-gold" : "c-dim" });
+        I.push({ t: t("inn.brew"), c: "c-dim" });
+        I.push({ t: t("inn.leave"), c: "c-dim" });
+      }
       lines = boxLines(t("shop.inn"), I, CW, "c-border");
     }
 
@@ -811,6 +948,88 @@
       lines = boxLines(t("help.title"), H, CW, "c-border");
     }
 
+    else if (o.name === "journal") {
+      // full-map view at 2:1 downsample: explored terrain glyphs + waypoints;
+      // unexplored tiles stay blank so no fog is leaked
+      var J = [];
+      J.push({ t: t("journal.title"), c: "c-title2" });
+      var MW = RL.CFG.MAP_W, MH = RL.CFG.MAP_H;
+      var DW = MW >> 1, DH = MH >> 1;
+      // markers only on explored tiles, so the fog never leaks a location
+      var mark = {};
+      function seen(mx, my) { return !!state.map.explored[RL.World.idx(mx, my)]; }
+      function setMark(mx, my, ch, cls) {
+        if (!seen(mx, my)) return;
+        mark[(my >> 1) + "," + (mx >> 1)] = [ch, cls];
+      }
+      var jTowns = state.map.towns || [];
+      for (var jt = 0; jt < jTowns.length; jt++) setMark(jTowns[jt].x, jTowns[jt].y, "T", "c-gold");
+      var jShrine = state.map.shrine;
+      if (jShrine) setMark(jShrine.x, jShrine.y, "*", "c-amulet");
+      var jDgs = state.dungeons || [];
+      for (var jd = 0; jd < jDgs.length; jd++) {
+        var jdg = jDgs[jd];
+        var jOpen = RL.World.biomeAt(state.map, jdg.doorX, jdg.doorY) === 14;
+        setMark(jdg.doorX, jdg.doorY, jOpen ? "/" : "+", jOpen ? "c-gate" : "c-lockeddoor");
+      }
+      var jSlain = state.slainBosses || [];
+      for (var js = 0; js < jSlain.length; js++) setMark(jSlain[js].x, jSlain[js].y, "X", "c-hpbar-low");
+      for (var jy = 0; jy < DH; jy++) {
+        var jsegs = [], jRunCls = null, jRunText = "";
+        for (var jx = 0; jx < DW; jx++) {
+          var jmk = mark[jy + "," + jx];
+          var jcell;
+          if (jmk) {
+            jcell = { ch: jmk[0], cls: jmk[1] };
+          } else {
+            var jbx = jx << 1, jby = jy << 1, jshown = false;
+            var jglyph = " ", jcls = "c-black";
+            for (var joy = 0; joy < 2 && !jshown; joy++) {
+              for (var jox = 0; jox < 2; jox++) {
+                var jmx = jbx + jox, jmy = jby + joy;
+                if (jmx >= MW || jmy >= MH) continue;
+                if (!state.map.explored[RL.World.idx(jmx, jmy)]) continue;
+                jglyph = RL.BIOMES[RL.World.biomeAt(state.map, jmx, jmy)].glyph;
+                jcls = RL.BIOMES[RL.World.biomeAt(state.map, jmx, jmy)].cls;
+                jshown = true; break;
+              }
+            }
+            jcell = jshown ? { ch: jglyph, cls: jcls } : { ch: " ", cls: "c-black" };
+          }
+          if (jcell.cls === jRunCls) jRunText += jcell.ch;
+          else {
+            if (jRunCls !== null) jsegs.push([jRunText, jRunCls]);
+            jRunCls = jcell.cls; jRunText = jcell.ch;
+          }
+        }
+        if (jRunCls !== null) jsegs.push([jRunText, jRunCls]);
+        J.push({ segs: jsegs });
+      }
+      // quest log: active quests with progress, plus a done tally
+      var jAct = state.player.quests || [];
+      var jDone = state.player.questsDone || [];
+      if (jAct.length || jDone.length) {
+        J.push({ t: "", c: "c-text" });
+        J.push({ t: t("journal.quests"), c: "c-title2" });
+        for (var jq = 0; jq < jAct.length; jq++) {
+          var jqdef = null;
+          for (var jqd = 0; jqd < state.quests.length; jqd++) {
+            if (state.quests[jqd].qid === jAct[jq].qid) jqdef = state.quests[jqd];
+          }
+          if (!jqdef) continue;
+          J.push({
+            t: "  - " + RL.Game.questText(state, jqdef) + "  [" +
+              RL.Game.questProgress(state, jqdef, jAct[jq]) + "/" + jqdef.n + "]",
+            c: RL.Game.questComplete(state, jqdef, jAct[jq]) ? "c-points" : "c-text",
+          });
+        }
+        J.push({ t: t("journal.questsdone", { n: jDone.length }), c: "c-dim" });
+      }
+      J.push({ t: "", c: "c-text" });
+      J.push({ t: t("journal.legend"), c: "c-dim" });
+      lines = J;
+    }
+
     else if (o.name === "menu") {
       var M = [];
       M.push({ t: " 1. " + t("menu.save"), c: "c-equip" });
@@ -837,6 +1056,7 @@
         t: " 4. " + t("menu.music") + ": " + (mMusicOn ? t("menu.on") : t("menu.off")),
         c: mMusicOn ? "c-gold" : "c-dim",
       });
+      M.push({ t: " 5. " + t("menu.journal"), c: "c-equip" });
       M.push({ t: "", c: "c-text" });
       M.push({ t: t("menu.hint"), c: "c-dim" });
       lines = boxLines(t("menu.title"), M, CW, "c-border");
@@ -872,6 +1092,10 @@
       content.push({ t: "", c: "c-text" });
       content.push({ t: t("death.line", { cls: t(RL.CLASSES[p2.cls].name), region: RL.Game.regionName(state) }), c: "c-death" });
       content.push({ t: t("death.stats", { lv: p2.level, k: p2.kills, g: p2.gold, t: state.turn }), c: "c-text" });
+      content.push({
+        t: t("achv.line", { n: RL.Achievements.count(), score: RL.Achievements.getScore() }),
+        c: "c-gold",
+      });
       content.push({ t: t("death.seed", { s: state.seed }), c: "c-dim" });
       content.push({ t: "", c: "c-text" });
       content.push({ t: t("death.enter"), c: "c-dim" });
@@ -890,6 +1114,10 @@
       vcontent.push({ t: "", c: "c-text" });
       vcontent.push({ t: t("victory.line"), c: "c-amulet" });
       vcontent.push({ t: t("victory.stats", { lv: p3.level, k: p3.kills, g: p3.gold, t: state.turn }), c: "c-text" });
+      vcontent.push({
+        t: t("achv.line", { n: RL.Achievements.count(), score: RL.Achievements.getScore() }),
+        c: "c-gold",
+      });
       vcontent.push({ t: "", c: "c-text" });
       vcontent.push({ t: t("victory.keep"), c: "c-dim" });
       vcontent.push({ t: t("victory.title2"), c: "c-dim" });

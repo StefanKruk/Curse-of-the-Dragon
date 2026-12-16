@@ -287,6 +287,20 @@ pre {
 .c-hpbar-low { color: #ff5555; }
 .c-mpbar    { color: #61afef; }
 
+/* unique gear */
+.c-unique   { color: #f2c14e; }
+
+/* weather tints on the map (rule-neutral, palette only) */
+.wx-rain { filter: saturate(0.7) brightness(0.85); }
+.wx-snow { filter: saturate(0.55) brightness(1.18); }
+
+/* status effect pips */
+.c-poison { color: #7ec850; }
+.c-burn   { color: #e07b39; }
+.c-bleed  { color: #d05050; }
+.c-stun   { color: #e0d060; }
+.c-bone   { color: #c8c8b0; }
+
 /* log message colors */
 .c-log-info  { color: #8a919e; }
 .c-log-dim   { color: #565f78; }

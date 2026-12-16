@@ -12,6 +12,12 @@
   try { enabled = localStorage.getItem(MUSIC_KEY) !== "0"; } catch (e) { /* no storage */ }
 
   var Music = (RL.Music = {});
+
+  // weather ducking: rain lowers the music bed (scale 1 = normal)
+  Music.setDuck = function (scale) {
+    duckScale = scale;
+    if (master) master.gain.value = 0.5 * duckScale;
+  };
   Music.enabled = function () { return enabled; };
 
   function mtof(m) { return 440 * Math.pow(2, (m - 69) / 12); }
@@ -48,7 +54,7 @@
   Music.scenes = function () { return Object.keys(TRACKS); };
 
   // ---------------- sequencer ----------------
-  var ctx = null, master = null, bus = null, timer = null;
+  var ctx = null, master = null, bus = null, timer = null, duckScale = 1;
   var scene = null, nextBarTime = 0, barIndex = 0;
 
   function ensure() {
@@ -56,7 +62,7 @@
     ctx = RL.Sound.context();
     if (!ctx) return null;
     master = ctx.createGain();
-    master.gain.value = 0.5; // music bed sits under the SFX master
+    master.gain.value = 0.5 * duckScale; // music bed sits under the SFX master
     master.connect(ctx.destination);
     return ctx;
   }

@@ -11,6 +11,11 @@
     FOV_RADIUS: 10,
     RING_SIZE: 38,       // distance per danger ring
     RING_MAX: 5,
+    PHASE_LEN: 120,      // turns per day/night phase (dawn,day,dusk,night)
+    WEATHER_LEN: 200,    // turns per weather step (clear,rain,snow)
+    NIGHT_FOV: 7,        // field-of-view radius at night
+    NIGHT_AGGRO: 3,      // extra monster detection range at night
+    SURVIVE_TURNS: 600,  // achievement: survive this many turns
     AUTOSAVE_EVERY: 30,  // turns
     LOG_MAX: 200,
     LOG_SHOW: 6,
@@ -89,6 +94,15 @@
       spells: ["smite", "heal"],
       desc: "cls.cleric.desc",
     },
+    necromancer: {
+      key: "necromancer", name: "cls.necromancer", ch: "@", color: "c-player",
+      str: 11, dex: 10, int: 14, vit: 11, hpBonus: 2, dodgeBonus: 0,
+      weapon: { name: "Bone Wand", dmg: [1, 4] },
+      armor: { name: "Robe", def: 1 },
+      spells: [],
+      abilities: ["drain", "boneshield"],
+      desc: "cls.necromancer.desc",
+    },
   };
 
   // ---------------- Cooldown abilities (Warrior & Rogue, no mana) ----------------
@@ -101,7 +115,31 @@
                   desc: "Guaranteed triple melee damage on an adjacent foe." },
     vanish:     { name: "ability.vanish",     key: "e", cd: 10,
                   desc: "Melt into the shadows: nearby foes lose your trail." },
+    drain:      { name: "ability.drain",      key: "q", cd: 7,
+                  desc: "Drain an adjacent foe: damage it and heal for half." },
+    boneshield: { name: "ability.boneshield", key: "e", cd: 12,
+                  desc: "Raise a bone shield: +2 defense for five turns." },
   };
+
+  // ---------------- NPC quest pool (templated) ----------------
+  // fetch: bring N of a material; kill: slay N of a mob at/above a ring.
+  // `key` adds a dungeon key to the reward.
+  RL.QUEST_POOL = [
+    { type: "fetch", mat: "ore",  n: 4, gold: 60 },
+    { type: "fetch", mat: "dust", n: 4, gold: 60 },
+    { type: "kill",  mob: "goblin",   ring: 0, n: 3, gold: 50 },
+    { type: "kill",  mob: "orc",      ring: 1, n: 3, gold: 70 },
+    { type: "kill",  mob: "skeleton", ring: 2, n: 3, gold: 90, key: true },
+    { type: "fetch", mat: "ore",  n: 6, gold: 90, key: true },
+  ];
+
+  // ---------------- Alchemy (inn brewing) ----------------
+  // Recipes consume materials only (no gold) and yield one potion.
+  RL.RECIPES = [
+    { id: "heal", out: "heal", cost: { dust: 2 } },
+    { id: "mana", out: "mana", cost: { ore: 1, dust: 1 } },
+    { id: "boon", out: "boon", cost: { dust: 3, ore: 1 } },
+  ];
 
   // ---------------- Spells ----------------
   RL.SPELLS = {
@@ -130,12 +168,16 @@
     ogre:        { ch: "O", name: "mob.ogre",           hp: 34, dmg: [6, 10], xp: 26, evd: 6,  hue: "humanoid", minTier: 3 },
     necromancer: { ch: "n", name: "mob.necromancer",    hp: 20, dmg: [5, 8],  xp: 28, evd: 10, hue: "caster",   minTier: 3, ranged: true },
     troll:       { ch: "T", name: "mob.troll",          hp: 42, dmg: [7, 12], xp: 36, evd: 8,  hue: "humanoid", minTier: 4 },
-    drake:       { ch: "D", name: "mob.drake",    hp: 36, dmg: [7, 11], xp: 38, evd: 14, hue: "beast",    minTier: 4 },
+    drake:       { ch: "d", name: "mob.drake",    hp: 36, dmg: [7, 11], xp: 38, evd: 14, hue: "beast",    minTier: 4 },
     vampire:     { ch: "V", name: "mob.vampire",        hp: 32, dmg: [6, 11], xp: 42, evd: 18, hue: "undead",   minTier: 4 },
     // named bosses
     bonelord:    { ch: "X", name: "mob.bonelord",       hp: 70, dmg: [8, 13], xp: 90, evd: 12, hue: "boss", minTier: 99, boss: true },
     voidmaw:     { ch: "K", name: "mob.voidmaw",        hp: 90, dmg: [9, 15], xp: 130, evd: 14, hue: "boss", minTier: 99, boss: true },
     guardian:    { ch: "&", name: "mob.guardian",  hp: 80, dmg: [9, 15], xp: 110, evd: 12, hue: "boss", minTier: 99, boss: true },
+    // the curse's namesake: farthest-ring boss, drops a dragon sigil
+    dragon:      { ch: "D", name: "mob.dragon",        hp: 120, dmg: [10, 16], xp: 220, evd: 14, hue: "boss", minTier: 99, boss: true },
+    // the roaming hunter: spawned manually on ring-3 crossing, never random
+    hunter:      { ch: "H", name: "mob.hunter",        hp: 60, dmg: [7, 12], xp: 90, evd: 14, hue: "boss", minTier: 99, boss: true, hunter: true },
   };
 
   // ---------------- Items ----------------
@@ -188,6 +230,38 @@
     vigor:  { hp: 10 },            // +10 max HP
     swift:  { dodge: 0.06 },       // +6% dodge
   };
+
+  // ---------------- Status effects ----------------
+  // kind "dot" ticks `power` damage each end-turn; "stun" blocks a monster's
+  // action (never applied to the player); "buff" modifies derived stats.
+  // Re-applying refreshes turns; distinct statuses coexist up to STATUS_CAP.
+  RL.STATUS = {
+    poison: { nameKey: "status.poison", kind: "dot",  turns: 4, power: 2 },
+    burn:   { nameKey: "status.burn",   kind: "dot",  turns: 3, power: 3 },
+    bleed:  { nameKey: "status.bleed", kind: "dot",  turns: 3, power: 2 },
+    stun:   { nameKey: "status.stun",  kind: "stun", turns: 2, power: 0 },
+    bone:   { nameKey: "status.bone",  kind: "buff", turns: 5, power: 2 },
+  };
+  RL.STATUS_CAP = 4;
+
+  // ---------------- Dragon sigils (victory arc) ----------------
+  // One named sigil per arc boss; the Star Shrine seal opens at three.
+  RL.SIGIL_COUNT = 3;
+
+  // ---------------- Unique items ----------------
+  // Fixed stat blocks (no random rolls) tied to one enemy each. `tie` is the
+  // monster type that drops them; `hunter` ties to the roaming hunter.
+  // Affix text is lore + bonus descriptor shown beside the name.
+  RL.UNIQUES = [
+    { id: "fang",    tie: "voidmaw",  kind: "weapon", nameKey: "item.unique.fang",
+      dmg: [4, 8], affixKey: "affix.void" },
+    { id: "crown",   tie: "bonelord", kind: "gear", slot: "head", nameKey: "item.unique.crown",
+      def: 3, affixKey: "affix.bone" },
+    { id: "scale",   tie: "dragon",   kind: "armor",  nameKey: "item.unique.scale",
+      def: 5, affixKey: "affix.dragon" },
+    { id: "greaves", tie: "hunter",   kind: "gear", slot: "feet", nameKey: "item.unique.greaves",
+      def: 3, affixKey: "affix.hunt" },
+  ];
 
   RL.SCROLL_TYPES = [
     { id: "teleport", name: "Scroll of Teleportation" },

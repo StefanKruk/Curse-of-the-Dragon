@@ -61,14 +61,33 @@ and switchable on the title screen.
   30 turns and on page close; a new game is stored immediately). Continue your
   run from the title screen later or via the `Esc` menu. Permadeath: dying
   deletes the save. Old save keys migrate automatically.
-- **4 classes, 4 distinct playstyles** — every class carries two skills:
+- **5 classes, 5 distinct playstyles** — every class carries two skills:
   - **Warrior** — tanky bruiser: **Mighty Slam** (double melee damage) and
     **Second Wind** (recover 25% max HP), on cooldowns.
   - **Rogue** — slippery striker: **Backstab** (guaranteed triple damage) and
     **Vanish** (nearby foes lose aggro), plus high dodge and +50% gold.
   - **Mage** — **Fire Bolt** from afar and **Heal**, powered by mana.
   - **Cleric** — **Smite** and **Heal**, a balanced holy warrior.
+  - **Necromancer** — **Drain Life** (damage an adjacent foe and heal for half)
+    and **Bone Shield** (+2 defense for five turns). No minions — yet.
   Cooldown abilities tick down live in the status panel and help bar.
+- **NPC quests** — one villager per town offers a templated fetch or kill quest
+  ("bring 4 Iron Ore", "slay 3 skeletons in ring 2"). Progress tracks as you
+  gather and fight; turning it in pays gold (and sometimes a dungeon key), once.
+- **Alchemy** — the inn doubles as a laboratory: press `b` to brew potions from
+  gathered ore and ether dust (no gold needed), a second sink for your hoard.
+- **Dungeon puzzles** — every other dungeon hides a lever (`L`, bump to pull),
+  a pressure plate (`P`, step on it) and a teleport trap (`Q`); the lever and
+  plate open the sealed door without spending a key.
+- **Achievements & endless score** — milestones (first kill, first unique,
+  ring 5, surviving 600 turns, winning) unlock to persistent storage, and each
+  finished run banks an endless score shown on the title, death and victory
+  screens. Permadeath never wipes them.
+- **Status effects** — combat carries a tactical layer: **poison**, **burn**,
+  **bleed** tick damage each turn and **stun** blocks a monster's action. Fire
+  burns, blades bleed, serpent venom festers, and heavy blows can wind ogres
+  and trolls. Active statuses show as colored pips (letter + turns left) beside
+  the focused foe's health bar.
 - **Leveling & stat training** — kill monsters for XP; each level grants 3 stat
   points you spend on Strength, Dexterity, Intelligence or Vitality.
 - **5 languages** — EN / IT / FR / DE / NL with EN fallback; auto-detected and
@@ -83,8 +102,35 @@ and switchable on the title screen.
 - **Scales to your screen** — the viewport is measured from the character grid
   and the window, so a 1920×1080 browser gets a ~131×31 tile map instead of a
   small fixed card.
-- **Goal** — reach the Star Shrine in the far lands and claim the Star
-  Amulet (`*`). Win, then keep roaming in endless mode.
+- **Day & night** — the turn counter drives a four-step phase (dawn, day,
+  dusk, night). At night your lantern burns lower (tighter field of view),
+  monsters detect you from further away, and the smith and merchant shut their
+  shutters — the inn and the wizard never close.
+- **Weather** — rain and snow roll in on their own schedule: rain dims and
+  cools the map palette and lowers the audio bed, snow lightens and whitens
+  it. Pure atmosphere; no rule ever changes.
+- **Journal** — press `o` (or menu option 5) for a full-map view of everything
+  you've explored at half scale, with waypoints for towns (`T`), dungeon doors
+  (locked `+` / opened `/`), the shrine (`*`) and slain bosses (`X`).
+  Unexplored land stays blank, so the fog never leaks.
+- **Item properties** — weapons roll an **attack speed** (`spd 1-2`): fast
+  blades sometimes strike a second time in the same turn. Shop stock is
+  randomized per world for variety, but every price is derived from the item's
+  own stats, so variety never breaks balance.
+- **Unique items** — four named, fixed-stat relics with lore affixes drop from
+  the arc bosses and the hunter (Voidmaw's Fang, Bonelord's Crown, Dragonscale
+  Mail, Hunter's Greaves). They never appear in shops or random loot, and a
+  derived drop-state means one per world, ever.
+- **The hunt** — the first time you cross into ring 3, a roaming **Hunter**
+  spawns and tracks you map-wide, ignoring wandering and closing distance every
+  turn. Towns still shelter you: it waits outside the walls. Kill it for its
+  greaves; it never respawns.
+- **The dragon arc** — the Star Shrine seal only opens for a bearer of **three
+  dragon sigils**, dropped by the three named bosses: the Bonelord (ring 2),
+  the Voidmaw (ring 4) and the **Dragon** (ring 5, the farthest ring). Sigils
+  are protected quest items — shops won't buy them and they can't be stacked.
+- **Goal** — gather the three sigils, reach the Star Shrine in the far lands
+  and claim the Star Amulet (`*`). Win, then keep roaming in endless mode.
 - **GitHub Pages ready** — pure static files with relative paths.
 
 ## Play locally
@@ -117,9 +163,12 @@ so it also runs straight from the filesystem.
 | `?` | Help |
 | `L` (title) | Cycle language |
 
+Every list menu (shops, smith, wizard, inn, inventory) is driven by one shared
+cursor: **W/S or the arrow keys** move it, **Enter** acts on the selected row,
+and **1-9** still quick-pick — so no menu is ever limited to nine rows.
 In shops: numbers buy (or sell, in the sell view), `v` toggles views,
 `Esc` leaves. At the smith: `u` opens the upgrade workbench. At the wizard:
-`e` opens the enchanting table. At the inn: `1` rests for gold. Bump a
+`e` opens the enchanting table. At the inn: `1` rests, `b` brews. Bump a
 locked dungeon door while carrying an Iron Key to open it.
 
 ## Symbols

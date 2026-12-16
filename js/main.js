@@ -186,6 +186,9 @@
     renderLangRow();
     renderAudioRow();
     refreshContinue();
+    els.titleAchv.textContent = t("achv.titleline", {
+      n: RL.Achievements.count(), score: RL.Achievements.getScore(),
+    });
     fitTitle();
   }
 
@@ -240,7 +243,14 @@
   function afterAction() {
     // music follows the player between town and wilds
     RL.Music.setScene(RL.Game.inTown(state, state.player.x, state.player.y) ? "town" : "wild");
+    // bank the endless score when a run ends (win or death)
+    function bankScore() {
+      if (!RL.Achievements) return;
+      var ring = RL.Game.ringAt(state, state.player.x, state.player.y);
+      RL.Achievements.addScore(state.player.kills + state.player.gold + ring);
+    }
     if (state.over) {
+      bankScore();
       RL.Save.clear(); // permadeath: the save is gone
       RL.UI.renderAll(state);
       RL.UI.showOverlay("death");
@@ -254,6 +264,7 @@
     }
     if (state._victoryMoment) {
       state._victoryMoment = false;
+      bankScore();
       RL.Save.write(state);
       RL.UI.renderAll(state);
       RL.UI.showOverlay("victory");
@@ -389,6 +400,7 @@
     }
     if (lk === "i" || key === "I") { e.preventDefault(); RL.UI.showOverlay("inventory", { cursor: 0 }); return; }
     if (lk === "g" || key === "G") { e.preventDefault(); RL.UI.showOverlay("gear"); return; }
+    if (lk === "o" || key === "O") { e.preventDefault(); RL.UI.showOverlay("journal"); return; }
     if (lk === "t" || key === "T") { e.preventDefault(); RL.UI.showOverlay("train"); return; }
     if (key === "S") { e.preventDefault(); doManualSave(); return; }
     if (key === "L") {
@@ -428,57 +440,69 @@
         RL.UI.renderOverlay();
         return;
       }
+      // shared menu cursor: W/S/arrows move, Enter/numbers pick any row
+      var smenu = sdata.menu;
+      if (key === "w" || key === "W" || key === "ArrowUp") {
+        if (smenu) { smenu.move(-1); RL.UI.renderOverlay(); }
+        return;
+      }
+      if (key === "s" || key === "S" || key === "ArrowDown") {
+        if (smenu) { smenu.move(1); RL.UI.renderOverlay(); }
+        return;
+      }
+      if (key === "Enter" || key === " ") {
+        if (smenu) smenu.pick();
+        return;
+      }
       if (key >= "1" && key <= "9") {
-        var n = parseInt(key, 10) - 1;
-        if (sdata.mode === "sell") RL.Game.sellItem(state, shop, n);
-        else if (sdata.mode === "upgrade") RL.Game.doUpgrade(state, RL.Game.upgradable(state)[n]);
-        else if (sdata.mode === "enchant") RL.Game.doEnchant(state, RL.Game.enchantable(state)[n]);
-        else RL.Game.buyItem(state, shop, n);
-        RL.UI.renderAll(state);
+        if (smenu) smenu.pickAt(parseInt(key, 10) - 1);
         return;
       }
       return;
     }
     if (name === "inn") {
       if (key === "Escape") { RL.UI.hideOverlay(); return; }
-      if (key === "1") {
-        RL.Game.innRest(state);
-        RL.UI.renderAll(state);
+      if (key === "b" || key === "B") {
+        RL.UI.overlay.data.mode = RL.UI.overlay.data.mode === "brew" ? "buy" : "brew";
+        RL.UI.renderOverlay();
+        return;
+      }
+      var imenu = RL.UI.overlay.data.menu;
+      if (key === "w" || key === "W" || key === "ArrowUp") {
+        if (imenu) { imenu.move(-1); RL.UI.renderOverlay(); }
+        return;
+      }
+      if (key === "s" || key === "S" || key === "ArrowDown") {
+        if (imenu) { imenu.move(1); RL.UI.renderOverlay(); }
+        return;
+      }
+      if (key === "Enter" || key === " ") {
+        if (imenu) imenu.pick();
+        return;
+      }
+      if (key >= "1" && key <= "9") {
+        if (imenu) imenu.pickAt(parseInt(key, 10) - 1);
         return;
       }
       return;
     }
     if (name === "inventory") {
       if (key === "Escape" || key === "i" || key === "I") { RL.UI.hideOverlay(); return; }
-      var invNow = state.player.inv;
-      var cur = RL.UI.overlay.data.cursor || 0;
-      // W/S or arrow keys move the cursor; Enter uses the selected item
-      // (onKeydown already preventDefault()ed before dispatching here)
+      var menu = RL.UI.overlay.data.menu;
       if (key === "w" || key === "W" || key === "ArrowUp") {
-        RL.UI.overlay.data.cursor = Math.max(0, cur - 1);
-        RL.UI.renderOverlay();
+        if (menu) { menu.move(-1); RL.UI.renderOverlay(); }
         return;
       }
       if (key === "s" || key === "S" || key === "ArrowDown") {
-        RL.UI.overlay.data.cursor = Math.min(invNow.length - 1, cur + 1);
-        RL.UI.renderOverlay();
+        if (menu) { menu.move(1); RL.UI.renderOverlay(); }
         return;
       }
       if (key === "Enter" || key === " ") {
-        if (cur < invNow.length) {
-          RL.Game.useItem(state, cur);
-          RL.UI.overlay.data.cursor = Math.min(cur, Math.max(0, invNow.length - 1));
-          RL.UI.renderAll(state); // keeps overlay open, re-renders it
-        }
+        if (menu) menu.pick();
         return;
       }
       if (key >= "1" && key <= "9") {
-        var idx = parseInt(key, 10) - 1;
-        if (idx < invNow.length) {
-          RL.Game.useItem(state, idx);
-          RL.UI.overlay.data.cursor = Math.min(idx, Math.max(0, invNow.length - 1));
-          RL.UI.renderAll(state);
-        }
+        if (menu) menu.pickAt(parseInt(key, 10) - 1);
         return;
       }
       return;
@@ -528,6 +552,7 @@
       }
       if (key === "3") { RL.Sound.toggle(); RL.UI.renderOverlay(); return; }
       if (key === "4") { RL.Music.toggle(); RL.UI.renderOverlay(); return; }
+      if (key === "5") { RL.UI.showOverlay("journal"); return; }
       return;
     }
     if (name === "confirm-load") {
@@ -567,6 +592,7 @@
     els.audioRow = document.getElementById("audio-row");
     els.btnStart = document.getElementById("btn-start");
     els.btnContinue = document.getElementById("btn-continue");
+    els.titleAchv = document.getElementById("title-achv");
     els.seedReroll = document.getElementById("seed-reroll");
 
     els.seedInput.value = RL.randomSeed();

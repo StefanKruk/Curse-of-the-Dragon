@@ -343,6 +343,7 @@
     // terrain and kept clear of towns, the shrine and each other. Tier
     // follows the danger ring at the site: crypt / keep / vault.
     var dungeons = [];
+    var puzzles = [];
     var drng = RL.makeRng(seedStr + "::dungeon");
     var DUNGEON_TIERS = ["crypt", "keep", "vault"];
     function ringAtPt(x, y) {
@@ -399,6 +400,15 @@
         id: dungeons.length, tier: tier, nameKey: "dungeon." + DUNGEON_TIERS[tier],
         x0: dx0, y0: dy0, x1: dx1, y1: dy1, doorX: doorX, doorY: doorY,
       });
+      // every other dungeon carries a puzzle: a lever (bumped to pull), a
+      // step-plate and a teleport trap, at deterministic interior tiles.
+      // The lever stays on walkable floor; doMove intercepts the bump.
+      if (dungeons.length % 2 === 0) {
+        var pzIdx = dungeons.length - 1;
+        puzzles.push({ type: "lever", x: dx0 + 2, y: dy0 + 2, d: pzIdx });
+        puzzles.push({ type: "plate", x: dx1 - 2, y: dy1 - 2, d: pzIdx });
+        puzzles.push({ type: "trap", x: (dx0 + dx1) >> 1, y: dy0 + 2, d: pzIdx });
+      }
     }
 
     // ------------------------------------------------------------ gather nodes
@@ -425,7 +435,7 @@
 
     return {
       pass: pass, biome: biome, towns: towns, shrine: shrine,
-      buildings: buildings, nodes: nodes, dungeons: dungeons,
+      buildings: buildings, nodes: nodes, dungeons: dungeons, puzzles: puzzles,
     };
   };
 

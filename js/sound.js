@@ -16,11 +16,17 @@
   };
 
   var SOUND_KEY = "curse-of-dragon-sound";
-  var ctx = null, master = null, noiseBuf = null;
+  var ctx = null, master = null, noiseBuf = null, duckScale = 1;
   var muted = false;
   try { muted = localStorage.getItem(SOUND_KEY) === "0"; } catch (e) { /* no storage */ }
 
   var Sound = (RL.Sound = {});
+
+  // weather ducking: rain lowers the SFX bed (scale 1 = normal)
+  Sound.setDuck = function (scale) {
+    duckScale = scale;
+    if (master) master.gain.value = 0.22 * duckScale;
+  };
   Sound.muted = function () { return muted; };
 
   /* Shared AudioContext for sound.js and music.js (null without WebAudio). */
@@ -33,7 +39,7 @@
     try {
       ctx = new AC();
       master = ctx.createGain();
-      master.gain.value = 0.22;
+      master.gain.value = 0.22 * duckScale;
       master.connect(ctx.destination);
     } catch (e) { ctx = null; }
     return ctx;
